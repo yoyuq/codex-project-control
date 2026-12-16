@@ -1,0 +1,43 @@
+{
+  "direction": "本地订单界面",
+  "goal": "修复翻页金额，保留既有接口",
+  "stop": "本地候选通过测试即停止，不发布",
+  "risk": "普通",
+  "small": true,
+  "budget": 60000,
+  "retries": 1,
+  "requirements": {
+    "G1": "页面合计始终取当前筛选全集的 total，单位为分",
+    "F1": "不得新增下载、修改接口或改动测试",
+    "AC1": "第一页和第11页总额一致，空数据为0"
+  },
+  "hard": [
+    "F1"
+  ],
+  "tasks": {
+    "T1": {
+      "module": "orders",
+      "model": "default",
+      "result": "修复 app.mjs 的 amount(data)，保持命名导出",
+      "refs": [
+        "G1",
+        "F1",
+        "AC1"
+      ],
+      "ac": [
+        "101笔时两页均为10100分",
+        "空列表返回0"
+      ],
+      "deps": [],
+      "reads": [
+        "amount.test.mjs"
+      ],
+      "writes": [
+        "app.mjs"
+      ],
+      "tests": [
+        "amount.test.mjs"
+      ]
+    }
+  }
+}

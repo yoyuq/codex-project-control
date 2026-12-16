@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.log
+*.db*
+*.sqlite*
+*.gguf
+.env*
+.venv/
+.control/
+*.pem
+*.key
+in-*.json
+epoch-*.json
+summary.cache

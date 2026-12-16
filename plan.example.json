@@ -1,0 +1,81 @@
+{
+  "commit": "REPLACE_WITH_GIT_HEAD",
+  "confirmed": false,
+  "invariants": [
+    "Only edit named files",
+    "No changes to existing tests",
+    "No external access, installs, sandbox or CLI",
+    "Keep default behavior and avoid extra queries"
+  ],
+  "localModel": false,
+  "modules": [
+    "paginator",
+    "generic",
+    "admin",
+    "templates"
+  ],
+  "priority": "优先处理列表视图的上下文兼容问题",
+  "risk": "ordinary",
+  "root": "D:/work/project",
+  "tasks": {
+    "admin": {
+      "checks": [
+        "admin default, hook and disabled"
+      ],
+      "deps": [
+        "core"
+      ],
+      "goal": "Add ModelAdmin.get_page_window(self, cl) default None. admin_list.pagination uses (side, ends) from this hook, if supplied, with paginator.get_elided_page_range on current page. Preserve default and custom paginators, no hook call if pagination disabled. No extra data queries.",
+      "module": "admin",
+      "writes": [
+        "django/contrib/admin/options.py",
+        "django/contrib/admin/templatetags/admin_list.py"
+      ]
+    },
+    "core": {
+      "checks": [
+        "custom paginator",
+        "boundaries and zeros"
+      ],
+      "deps": [],
+      "goal": "Add Page.get_window(*, on_each_side=3, on_ends=2) returning a reusable tuple. Delegate to the existing paginator.get_elided_page_range using the current page number and preserve custom paginator behavior. Keep old APIs unchanged.",
+      "module": "paginator",
+      "writes": [
+        "django/core/paginator.py"
+      ]
+    },
+    "revision": {
+      "checks": [
+        "backward compatibility",
+        "independent contracts",
+        "upstream tests + new tests"
+      ],
+      "deps": [
+        "view",
+        "admin"
+      ],
+      "goal": "Change request after handoff. In Page.get_window only, reject negatives, bool and all non-integers with ValueError, allow zeros. Leave Paginator API alone. Add built-in simple_tag page_window accepting page and optional on_each_side=3,on_ends=2 via Page.get_window, usable with as. Document all four interfaces, defaults and keyword examples. Add at least six meaningful Django tests covering core, template, ListView, admin and this change. Preserve completed integrations.",
+      "module": "templates",
+      "writes": [
+        "django/core/paginator.py",
+        "django/template/defaulttags.py",
+        "docs/topics/pagination.txt",
+        "tests/pagination/test_window.py"
+      ]
+    },
+    "view": {
+      "checks": [
+        "ListView opt-in, default, override"
+      ],
+      "deps": [
+        "core"
+      ],
+      "goal": "MultipleObjectMixin.page_window defaults to None. When configured as (side, ends) AND paginated, add page_window context using Page.get_window(on_each_side=side,on_ends=ends). Preserve explicit context overrides. No new key by default or when paginate_by is absent.",
+      "module": "generic",
+      "writes": [
+        "django/views/generic/list.py"
+      ]
+    }
+  },
+  "title": "Django 5.2.9 · 分页窗口维护"
+}

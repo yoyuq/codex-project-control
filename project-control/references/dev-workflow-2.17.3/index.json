@@ -1,0 +1,62 @@
+{
+  "browser-validation": {
+    "path": "dev-workflow/references/browser-validation.md",
+    "sha": "e6e9d94c1cf88a8c6d68f36e5e146b04497d4570d03bf108067fed235faa1d1d"
+  },
+  "checkpoints": {
+    "path": "dev-workflow/references/checkpoints.md",
+    "sha": "55edd4ebc4c28d4ba2e1cdade8901bfbb9e05070e260e7343d77a299a9deeaca"
+  },
+  "code-review": {
+    "path": "dev-workflow/references/code-review.md",
+    "sha": "a3def2b0542db44d1216d8bdacdc4a0b7868e9e8c41b3539c88f0a8f35d43ef5"
+  },
+  "debugging": {
+    "path": "dev-workflow/references/debugging.md",
+    "sha": "e05d10368086b4273cea03d60f476d118b5e72eeddd8239dd2d1d76f2bc35977"
+  },
+  "independent-review": {
+    "path": "dev-workflow/references/independent-review.md",
+    "sha": "051483b0a1f6a3e97746fd4c8becf77e64329eb402626d13cb161286010ef9ad"
+  },
+  "backend-development": {
+    "path": "dev-workflow/references/modules/backend-development/guide.md",
+    "sha": "6a204d28c30d269892c14fbbb7bcd444abb9765743ddc50d1b5155058a89d54c"
+  },
+  "design-taste-frontend": {
+    "path": "dev-workflow/references/modules/design-taste-frontend/guide.md",
+    "sha": "aa194351b246b8b4799099d4ed7b033d29eab6e6e3d58d8d2172978be7b3ec89"
+  },
+  "frontend-interface-review": {
+    "path": "dev-workflow/references/modules/frontend-interface-review/guide.md",
+    "sha": "e8ac087dd22b0b270c108fe4b5f404346738cf4b30fcf864fc7a939d52a3450a"
+  },
+  "grill-me": {
+    "path": "dev-workflow/references/modules/grill-me/guide.md",
+    "sha": "74147eb6010a65957efef2b9e0f0b3ff935c1def7fc117697151b1d0f3610556"
+  },
+  "impeccable": {
+    "path": "dev-workflow/references/modules/impeccable/guide.md",
+    "sha": "fa0cb3ef01a25b9094266109a63c1d01d4b2d4973f75b324f5c4ad7e568d148f"
+  },
+  "prd-to-issues": {
+    "path": "dev-workflow/references/modules/prd-to-issues/guide.md",
+    "sha": "e2d8d48e76c7b4aa11f3b4bb0c08804dc7f9a37e517f5f9797d3afd7b219b623"
+  },
+  "tdd": {
+    "path": "dev-workflow/references/modules/tdd/guide.md",
+    "sha": "1d0a1439aefa3ebe6a8fe83b5bb4559610d75268edd0bd4ef7d391d841742fc5"
+  },
+  "write-a-prd": {
+    "path": "dev-workflow/references/modules/write-a-prd/guide.md",
+    "sha": "f8fe27edd7985df33dcfc09d6665eebf281769826a95843e0db396652373f02c"
+  },
+  "plan-depth": {
+    "path": "dev-workflow/references/plan-depth.md",
+    "sha": "94197c73acf40e29dc29379b7e40a9cdee15d28bf213cc299803726b2d16f5cd"
+  },
+  "requirements-alignment": {
+    "path": "dev-workflow/references/requirements-alignment.md",
+    "sha": "a88b7c6efa898e08059c2a0e265171dd7862698eca3d6705647e507069ee2e26"
+  }
+}
