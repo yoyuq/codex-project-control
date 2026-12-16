@@ -2,7 +2,7 @@
 from core import check,dump,sha,local,stamp
 import lean,knowledge,ledger
 def scope(c,files):
-    check(files and len(files)<=25,'请限定目标文件')
+    check(files and len(files)<=25,'Specify target file')
     s=c.status()
     inv=knowledge.inventory(c,s)
     edges=inv['edges']
@@ -10,7 +10,7 @@ def scope(c,files):
     direct={v for k,v in edges if k in selected}
     dependents={k for k,v in edges if v in selected}
     relevant=selected|direct
-    facts={k:f['text'] for k,f in s['facts'].items() if f.get('state')=='已核实' and set(f['files'])&relevant}
+    facts={k:f['text'] for k,f in s['facts'].items() if f.get('state')=='Verified' and set(f['files'])&relevant}
     history=[]
     for r in reversed(s['rounds']):
         if not r.get('published') or r.get('rolledBack'):continue
@@ -25,16 +25,16 @@ def compact(root,p):
     for t in p['tasks'].values():
         anchors=t.pop('anchors',None)
         if anchors is None:continue
-        check(anchors and not t.get('excerpts') and t.get('outputMode')=='patch' and p['risk']=='普通' and not t.get('critical') and t.get('role')!='visual' and not p.get('oneCall') and not t['deps'],'禁止截取或片段有歧义')
-        check(set(anchors)<=set(t['reads']+t['writes']),'不在授权上下文')
+        check(anchors and not t.get('excerpts') and t.get('outputMode')=='patch' and p['risk']=='Ordinary' and not t.get('critical') and t.get('role')!='visual' and not p.get('oneCall') and not t['deps'],'Excerpt forbidden or ambiguous')
+        check(set(anchors)<=set(t['reads']+t['writes']),'Outside authorized context')
         t['excerpts']={}
         for f,terms in anchors.items():
             text=local(root,f).read_bytes().decode('utf8')
             lines=text.splitlines(True)
-            check(isinstance(terms,list) and 1<=len(terms)<=8,'缺少唯一定位符')
+            check(isinstance(terms,list) and 1<=len(terms)<=8,'Missing unique anchor')
             spans=[]
             for term in terms:
-                check(isinstance(term,str) and term.strip() and len(term)<=150 and len(term.splitlines())==1 and text.count(term)==1,'定位不唯一，需明确范围')
+                check(isinstance(term,str) and term.strip() and len(term)<=150 and len(term.splitlines())==1 and text.count(term)==1,'Ambiguous anchor, Clarify scope')
                 i=next(j for j,line in enumerate(lines,1) if term in line)
                 spans.append((max(1,i-3),min(len(lines),i+3)))
             merged=[]

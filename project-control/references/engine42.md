@@ -1,9 +1,8 @@
-# 长期维护引擎
+# Long-term maintenance engine
 
-仅适用于已授权普通任务的独立 Git 副本。先核对计划与根目录、基线提交、验收程序及写入范围。engine42.py STATE start 初始化，STATE 在工程目录之外，包含已审阅的 plan.json 和可信本机 accept.py。该脚本以本机权限运行，参数为工程绝对路径和任务编号，不接受来自执行代理的命令字符串。禁止把外部仓库提供的程序直接当作本机验收器。先审阅将执行的工程测试。已有 .control 工程、数据迁移和不兼容变更仍用签名流程。普通计划的 confirmed 字段只是使用者声明。
+Use an authorized standalone Git copy for ordinary changes. Review the plan, root, baseline, acceptance program and paths. Place plan.json and trusted accept.py outside the repository in STATE. Run `engine42.py STATE start`. Tests run under the current account with the absolute project path and task ID. Never execute arbitrary worker commands or trust unreviewed upstream scripts. Use managed review for migrations, breaking changes and controlled directories. confirmed is a declaration, not a signature.
 
-- claim 执行者编号 从已满足依赖的任务中选一个，保留唯一活动票据。小模型只做同级排序建议，失败使用规则。把卡片交给 fork_turns="none" 原生执行会话。宿主负责创建会话，脚本不启动模型服务或 Codex CLI。
-- complete 票据 简短说明 自动计算 Git 变化、检查范围、依次运行已封存的验收和保存日志。失败时原票据可在既定次数内修复，每次独立留证。下一张卡片按依赖解锁。未预期写入需人工检查，不会自动删除文件。
-- status、render、brief 分别读取当前进度、重建 Markdown 和 HTML、调用可选本地 GGUF 对事件归类。日志不上传，风险和规则强制保留。脚本不主动轮询。实际进度以执行者提交事件为准。
-- handoff 旧任期 新负责人 校验版本后换任。异常中断须先确认旧进程已停，再 recover 旧票据，旧票据失效。verify 在所有任务完成后核验事件链、证据及最终版本。SQLite 和哈希用于本地查错，不能替代独立签名。每个工程副本同一时间只允许一个活动写入者。忽略项、工程外文件和环境权限不受 Git 差异检查保护。
-
+- claim OWNER issues one active ticket for ready work. The optional local model ranks peers, falling back to rules. Send the card to an independent native session using fork_turns="none". The host creates sessions. The engine starts no model server or Codex CLI.
+- complete TICKET NOTE computes Git changes, checks scope, runs pinned checks and records logs. Retry failures only within the approved limit. Keep separate evidence. Acceptance unlocks dependencies. Review unexpected writes manually.
+- status reads progress, render rebuilds Markdown and HTML, and brief classifies notes with optional local GGUF. Keep risks and rules. No uploads or model polling. Progress reflects submitted events.
+- handoff TERM OWNER checks the version and rotates the term. Confirm old processes stopped before recover TICKET. verify checks the chain, evidence and current version after completion. Use one writer per copy. Local hashes do not replace signatures. Ignored files, outside writes and system permissions remain outside Git checks.

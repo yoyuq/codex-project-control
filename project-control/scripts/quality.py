@@ -4,17 +4,17 @@ from collections import defaultdict
 from statistics import median
 
 def grade(key,answers):
-    check(isinstance(key,dict) and key and set(key)==set(answers),'答卷编号不匹配')
-    result={k:dict(correct=0,count=0,wrong=[]) for k in ('关键','普通','未知','失效')}
+    check(isinstance(key,dict) and key and set(key)==set(answers),'Answer ID mismatch')
+    result={k:dict(correct=0,count=0,wrong=[]) for k in ('Critical','Ordinary','Unknown','Invalidated')}
     for q,r in key.items():
-        check(r.get('source') and r['kind'] in result,'题目缺少依据或分类')
+        check(r.get('source') and r['kind'] in result,'Question missing evidence or category')
         group=result[r['kind']]
         group['count']+=1
         if r['answer']==answers[q]:group['correct']+=1
         else:group['wrong'].append(q)
     for kind,row in result.items():
         row['accuracy']=row['correct']/row['count'] if row['count'] else None
-        row['passed']=row['accuracy']>=(.95 if kind=='普通' else 1) if row['count'] else None
+        row['passed']=row['accuracy']>=(.95 if kind=='Ordinary' else 1) if row['count'] else None
     return result
 
 def advise(s,mode):
@@ -25,13 +25,13 @@ def advise(s,mode):
         if r['mode']!=mode or r['plan'].get('oneCall'):continue
         attempts=[a for a in s['attempts'].values() if a['rev']==r['rev']]
         models=set(a.get('model') for a in attempts)
-        if r['state']!='已验收' or len(models)!=1 or '未知' in models or any(a.get('sid') not in costs['parts'] for a in attempts):
+        if r['state']!='Accepted' or len(models)!=1 or 'Unknown' in models or any(a.get('sid') not in costs['parts'] for a in attempts):
             incomplete+=1
             continue
         cost=sum(costs['parts'][a['sid']]['total'] for a in attempts)
         samples[next(iter(models))].append((cost,len(attempts)-len(r['plan']['tasks'])))
     ranking=sorted([dict(model=k,n=len(x),medianTokens=median(y[0] for y in x),retries=sum(y[1] for y in x)) for k,x in samples.items()],key=lambda x:(x['retries']/x['n'],x['medianTokens']))
-    return dict(mode=mode,excluded=incomplete,history=ranking,advisory='同档历史仅供比较，不自动变更已批准模型',eligible=[o['model'] for o in ranking if o['n']>=3])
+    return dict(mode=mode,excluded=incomplete,history=ranking,advisory='Comparable history is advisory, Do not change approved model automatically',eligible=[o['model'] for o in ranking if o['n']>=3])
 
 def impact(s,files):
     if not s['rounds']:return {}
@@ -43,4 +43,4 @@ def impact(s,files):
         if downstream<=hit:break
         hit|=downstream
     facts=[k for k,f in s['facts'].items() if any(p.casefold() in names for p in f['files'])]
-    return dict(tasks=sorted(hit),modules=sorted({tasks[k]['module'] for k in hit}),facts=facts,scope='当前轮显式路径和依赖，未登记关系需人工查验')
+    return dict(tasks=sorted(hit),modules=sorted({tasks[k]['module'] for k in hit}),facts=facts,scope='Explicit paths and dependencies this round, Check undeclared relationships manually')

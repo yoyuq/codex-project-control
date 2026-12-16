@@ -1,2 +1,3 @@
-# RC54 本地调度
-仅在已批准且干净的普通工程副本中启用。项目外状态目录包含 plan.json 和可信 accept.py。由本地进程调用 flow54.py STATE start、route、drive。宿主只按 route 给出的通道分配独立原生会话，禁止携带聊天历史。各会话以 exchange 任期 通道 获取本轮卡片，完成时 exchange 任期 通道 票据 简报。仅改卡片列出的文件。建议合并工作和交换操作。驱动器独立处理并行回执、验收、重试、差量上下文与历史记录。handoff 后重新开会话。变更超出授权须另行审批。详见根目录 RC54使用指南.md。
+# RC54 local coordination
+
+Use flow54.py with an approved, clean, ordinary project copy. Place plan.json and a trusted accept.py outside the repository. The local process runs start, route and drive. The host assigns independent native sessions by lane without chat history. Workers call exchange TERM LANE for the first card and exchange TERM LANE TICKET NOTE after each delivery. Edit only listed files. Combine editing and exchange where possible. The driver handles joint acceptance, retries, context changes and history. Start fresh sessions at handoff. Review scope changes separately. See [RC54 guide](../../GUIDE-RC54.md).

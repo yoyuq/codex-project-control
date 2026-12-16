@@ -1,4 +1,4 @@
 interface:
-  display_name: "项目总控"
-  short_description: "在单个项目内按批准轮次分工、跟踪实际用量并独立复验候选交付"
-  default_prompt: "使用 $project-control 对齐本项目目标，展示计划，等我确认整轮后再派单。"
+  display_name: "Project Control"
+  short_description: "Plan approved rounds, track usage and verify changes"
+  default_prompt: "Use $project-control to agree on project goals, show the plan, and wait for my approval of the full round before assigning work."

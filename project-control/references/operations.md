@@ -1,67 +1,60 @@
-# 操作协议 · 单项目 V2.0 RC2
+# Single-project protocol · RC2
 
-用 Python 3.12 的 -B -X utf8 运行本 Skill 的 scripts/flow.py。所有命令前传 --root 项目绝对路径。不得将工作目录设到 Skill 内。项目根目录绑定，移动后不能自动接管旧数据库。
+Historical managed workflow. Follow the [current transport rules](current.md) when they differ. Run Python 3.12 with `-B -X utf8 scripts/flow.py --root ABSOLUTE_PROJECT_PATH` from outside the Skill directory. The database binds to the root. Moving a project does not transfer control. See [Capabilities](rc.md).
 
-新功能见 [RC 能力说明](rc.md)。
+## Register and inspect
 
-## 项目与需求
+- `init TITLE LEAD_SESSION MODEL OWNER_PUBLIC_KEY` accepts Unknown for unknown identity labels. Keep .control private. It contains metadata and backups.
+- status and view check source and candidate fingerprints. Open .control/views/index.html or run serve 8877 for read-only access on 127.0.0.1. Refresh after external edits.
+- `fact ID DESCRIPTION FILE1,FILE2` registers evidence. The lead verifies meaning. Scripts detect changes only. Reference IDs in facts. Load necessary facts only and leave unknowns open.
+- `pref KEY VALUE project|next|revoke` records confirmed preferences. next applies to the next plan. Pause and resubmit to change active work. Exclude sensitive data, global preferences and transcripts.
+- check PLAN and route PLAN validate only. plan PLAN supersedes the current draft and awaits approval. Align the goal before writing. Pause active work and explain how to isolate late receipts.
 
-- init 标题 总控会话编号 总控模型 所有者公钥。未知写“未知”。只创建项目内 .control，状态含本地元数据，禁止随项目公开。
-- status 或 view 核对源文件和候选指纹并导出本地视图。打开 .control/views/index.html，或 serve 8877 在 127.0.0.1 提供只读刷新。接收新事件才刷新，外部修改后另执行 view 或刷新浏览器。
-- fact 编号 事实简述 逗号分隔文件列表。总控先核实语义，程序只核对文件是否变化。计划 facts 数组引用编号。读入最小必要事实，未知不能当已完成。
-- pref 编号 内容 project 或 next 或 revoke。只录用户确认过的本项目偏好，next 只进下一版计划。撤销影响新计划，执行中的计划需暂停并重提。全局偏好、敏感信息和原始对话不入库。
-- check 计划文件 或 route 计划文件 只校验。plan 计划文件 生成待批版本并替代当前版。只有已对齐的目标才能写入。若旧轮仍在途，先 pause 并向用户说明其副本与迟到回报如何隔离。
+## Divide work
 
-## 分工规则
+Use [sample.json](sample.json). Map requirements faithfully, list global IDs in hard and have tasks reference IDs. Verify expanded text against the original. IDs cannot catch omissions, reversals or invented sources. Use exact relative paths for reads and writes. Tests belong in reads, outside all writes. Use deps and contracts for ordering. Serialize conflicting files or contracts. Default to sequential execution with at most two approved parallel tasks. Pass verified upstream versions to dependent tasks.
 
-读取 sample.json。requirements 由总控先按用户原意建表，hard 列出所有任务的必保编号。任务只引用编号，控制器逐字展开。总控须逐项核对源需求。未录入的要求、同义反转和虚假的事实来源无法靠编号校验。reads 和 writes 只接受精确相对文件名。只列必要文件。tests 必须在 reads 内，与全轮写入隔离。依赖关系用 deps，跨模块共享契约用 contracts。文件和契约冲突需声明先后，默认串行，显式允许并行时最多两个。上游通过后，交集文件以通过复验的版本传给下游。
+Use small=true for one focused edit. Diagnose unknown causes read-only before implementation. Split by deliverable and check the critical path if dependencies are unclear. Risk values are Ordinary, Migration, Breaking and High. The last three require review, rollback and human=true. Obtain separate approval for independent review. Use default unless a specified model is available and disclosed. Base suggestions on accepted costs and rework. Do not switch without samples. Record actual model receipts.
 
-先根据风险与耦合判断模式。单点小修改用 small=true。根因未知只读分析，先不派业务实现任务。跨模块按交付目标拆，依赖不清先验证关键路径。risk 可取普通、迁移、破坏兼容或高。后三者都要有 review、rollback、human=true。独立审查需另获批准，程序不替代审查人员。默认模型 default，对指定模型必须先验证可用性并展示给用户。结合相似任务已验收成本和返工证据推荐模型，缺样本不自动切换。以实际模型回执为准。
+Inline delivery supplies a read-only worker with a card and listed sources and tests. Limits are 24,576 source JSON characters and 2,400 card characters. Use trusted text eligible for subscription processing without secrets. Legacy workspace delivery was experimental. Do not assume isolation without verification. Disable automatic resume and redispatch. At most one approved failure retry per round. Revise for blockers and conflicts. Budgets stop new launches only.
 
-delivery 默认 inline，只读模型一次性接收卡片及明确列出的源码与测试，源码 JSON 最多 24576 字符，任务卡最多 2400 字符。仅处理可发给订阅模型的可信文本，不包含密钥。workspace 为实验模式，在隔离目录请求 workspace-write，未验证环境不可依赖。执行命令禁用自动续接和自动重派。每轮最多一次获批重试，只适用于失败，阻塞或冲突需要修订。预算只限制新调用，单次可能超出。
+## Authorize and deliver
 
-## 授权与交付
+- `approve DIGEST OWNER_SIGNATURE` verifies the full request approve payload with the pinned Ed25519 key. Never sign on the user's behalf. Approval alone does not dispatch.
+- Legacy `run TASK DIGEST TERM` used a temporary subscription worker. For NEED_CONTEXT provide missing evidence only. Freeze CONFLICT, isolate RISK, compare BETTER_OPTION tradeoffs and verify recovery conditions for BLOCKED. Reconfirm new scope.
+- pause prevents new claims without stopping active processes. Archive late results. Inspect native sessions after failures or missing receipts before any retry. `takeover OLD_TERM NEW_ID MODEL SIGNATURE` increments the term without expanding permission.
+- `verify TICKET TERM` checks diffs and trusted tests. Restricted Node file access does not remove the need to trust code. `finish DIGEST TERM` assembles and tests candidates. If human=true, await actual feedback before `experience DIGEST SIGNATURE TERM`. Candidates stay in .control/candidates. Pending or expired work is not delivered.
+- audit FILE accepts rows with session, seq, usage and optional category. Start seq at 0 with a known baseline. Track cumulative input_tokens, output_tokens and cached_input_tokens. Leave gaps unknown. Account separately for the main conversation, external work and agents. Do not infer subscription balance.
 
-- approve 完整摘要 所有者签名。签署 request approve 的完整输出，由已固定的 Ed25519 公钥验证。严禁替用户构造批准。批准不直接派单。
-- run 任务编号 完整摘要 总控任期。仅使用 ChatGPT 订阅 CLI，任务在临时副本执行。模型反馈 NEED_CONTEXT 只补缺失依据，CONFLICT 冻结冲突，RISK 隔离，BETTER_OPTION 比较收益与代价，BLOCKED 核实恢复条件。新范围重新确认。
-- pause 阻止新增领取。收到请求不代表进程已经停止。在途结果只归档。进程异常或回执丢失时先查原生会话，不得自动重发。takeover 旧任期 新总控编号 新模型 交接签名 递增总控任期，接任不新增权限。
-- verify 派单编号 当前任期。先检查候选差异与可信测试，Node 以文件读取受限模式运行，仍须信任测试和候选。finish 完整摘要 当前任期 组装候选并独立联测。human=true 时必须等待用户体验反馈，再执行 experience 完整摘要 体验签名 当前任期。候选留在 .control/candidates，原目录不自动修改。不要把同一版本的待验或过期记录报告为交付。
-- audit 文件 接受 JSON 数组，行字段 session、seq、usage 和可选 category。仅用于已知累计计数，seq 从 0 的已知基线开始。usage 含 input_tokens、output_tokens、cached_input_tokens。基线不明不得伪造零。缺口标未知。当前对话、外部协作与子代理费用须单列，不能依靠看板推断订阅余额。
+## Diagnosis and scheduling
 
-## 诊断与规划辅助
+- facts lists sources and fingerprint confidence. impact PATH1,PATH2 lists tasks, declared dependents and evidence. Inspect entry points, tests and unplanned modules at onboarding.
+- history L0 through L3 reports accepted same-project single-model samples, medians and retries. Three samples permit display only.
+- grade KEY ANSWERS compares exact values by ID. Freeze kind, answer and source independently. Kinds are Critical, Ordinary, Unknown and Invalidated. Empty groups are unknown. Exact matching does not assess free-form judgment.
+- parallel=2 requires isolated inline copies. reserve estimates per-task usage. allowedModels restricts auto selection. Historically deep used gpt-6.3-astra and standard preferred gpt-6.2-sol. Inspect allocation before approval. Never silently substitute models.
+- wave DIGEST TERM claims one ready batch. Wait for all returns, verify each and invoke wave separately for the next batch. No undeclared roles. Check status on refusal.
+- handoff TERM NEW_SESSION MODEL KEY_JSON ANSWERS_JSON SIGNATURE requires a critical question and passing every represented category. Rotate only after passing. Emergency takeover requires manual authorization.
+- Dedicated trials metered planning and handoff separately. Ordinary Skill use does not automatically reopen or account for outer conversations. No background cancellation, external calls or automatic migration.
 
-- facts 列工程依据与当前文件指纹可信度，impact 路径1,路径2 返回本轮受影响任务、声明过的下游和相关依据。项目首次接入时只读核对目录、入口和测试，未纳入计划的模块仍须主动盘点。
-- history L0（也支持 L1、L2、L3）按模式列同项目已验收且费用完整的单模型样本、中位用量、重试。三例仅达展示门槛，不证明模型更优。
-- grade 答案键文件 答卷文件 用来校验交接认知。答案键由独立依据预先冻结，每个题号对应 kind（关键、普通、未知、失效）、answer 和 source，答卷为题号到简短标准值的映射。严格相等比较，不评判开放文本，空组标未知。
+## Small responses
 
-## V2.0 RC2
+brief and status return summaries. delta CURSOR returns only a marker if unchanged and refreshes goals on term or round change. Generate summaries at phase boundaries. Refresh with view.
+Legacy inline workers disabled apps, plugins, shell_tool and multi_agent for that process only. rewrite must be a subset of writes and cannot bypass path checks. revision JSON drafts goal, stop, tasks (result and ac) and requirements. Replan and reapprove.
+gate DIGEST TERM checks pending candidates. Legacy cycle combined dispatch and tests only for separately approved, trustedGate=true, ordinary inline work on trusted isolated machines. No automatic retry, new round, human bypass or inference about deployment.
 
-- 计划可设置 parallel 为 2、reserve 为单个任务预计 Token 数和 allowedModels 为候选模型数组。任务 model=auto 时按 complexity=deep 选 gpt-6.3-astra，standard 优先 gpt-6.2-sol。历史充足时可参考已验收成本。先通过 plan 查看实际分配，审批后不可静默替换。并发只支持 inline 隔离副本。预算只对新增启动有效，在途可能超出。
-- wave 完整摘要 总控任期 每次只领取一批已就绪的任务。未通过的依赖不会发出。等待全部返回后逐个验收，下一批单独运行 wave。同轮不增加未列角色。被拒绝时查看 status，禁止盲目重试。
-- handoff 当前任期 新会话编号 模型 预存答案键JSON 新答卷JSON 交接签名。每类有样本的问题都须通过，必须有关键题。任期仅在通过后变化。评分采用标准值严格相等，不能代替开放问题的工程判断。takeover 仅用于人工授权的恢复，不能借此忽略失败。
-- 本次实验用独立订阅会话做规划、短摘要接任，脚本向控制器登记实测用量。常规 Skill 由用户所在会话担任总控，并不自动重开或计入此外层对话。后台取消、外部调用和自动迁移未启用。部署用新目录 init，旧数据库版本不同不要直接加载。
+## Traceability
 
-## 轻量模式
+- impact returns current dependencies, accepted cumulative merges and suggested retests, plus review hints. Scans cover registered writes up to 256 KiB each. Static references and shared /api/ strings are hints only. Dynamic paths and external services may be missed. Return paths only.
+- links maps stable contract IDs to provider, consumers, rule and tests. New contracts require provider participation. Reference IDs in contracts. Consumers depend on providers in the same round. Include contract checks across participating tasks. Inherit accepted contracts in approval digests and relevant cards. Names without links lack these protections. Never silently transfer providers or file ownership. Contract changes require high-risk decision, review, rollback and human approval. The lead checks semantics.
+- `{"factScope":{"UX":["T2"]}}` scopes a registered fact included in facts. Default scope is global. Check all fingerprints. Never hide global rules. Replan for changes to requirements, scope or risk.
+- trace accepts exact round, requirement, module, contract, task, session, ticket or file IDs. Inspect plan hash, leads at submission and dispatch, actual model, reconciled usage, evidence and event numbers. changes holds verified before/after hashes. Blank means unproven. Treat SQLite as authoritative. Regenerate Markdown with view.
+- decision and incident each accept up to 500 sanitized characters for rationale, incident IDs and troubleshooting references. Keep raw production logs, credentials and conversations out of project data.
 
-brief 和 status 只返回摘要。delta 游标在无变化时只回标记。总控或轮次变更时重新返回目标。由程序在阶段结束时汇总，不让模型反复查询。状态变更后重新生成看板，view 可主动刷新。
+## Keys and versions
 
-默认的 inline 文本代理仅对本次子进程关闭 apps、plugins、shell_tool、multi_agent，不修改账户配置。rewrite 必须是 writes 子集，只表示批准完整替换，不改变输出路径验证。模型仍收到精确约束。revision 变更JSON 只生成待核对草稿，字段为 goal、stop、tasks（任务到 result 和 ac）、requirements。重新跑 plan 并审批，不能沿用旧授权。
+Use a separate FLOW_TOKEN of 32 random bytes in lowercase hexadecimal. Keep it outside prompts, logs and projects. Bind the public key in a trusted environment. The owner alone controls owner.py, private key and passphrase. request supports approve, experience, integrate, discard and rollback. Signatures bind action, project, plan, term and version state. Use transfer-request for handoff. Keys cannot identify the chat sender. Trust the scripts and database.
 
-gate 完整摘要 任期 可统一验证待复验候选。cycle 完整摘要 任期 合并一批派发和可信测试，要求计划明确 trustedGate=true、普通风险、inline 和单独获批。只在可执行测试与候选均可被信任的专用隔离环境使用。默认关闭，不跳过人工项，不自动重试或自动进入新轮。无论状态如何，不能依据本地验收推断线上状态。
-
-## V2.0 RC2 关联与追溯
-
-- impact 相对文件名1,相对文件名2 返回 current（当前任务依赖）、accepted（历轮合入累计与下游、建议复测集）、review（工作区源码线索）。仅扫描登记过的写入路径，单文件上限 256 KiB。静态引用和共享 /api/ 字符串仅用于核对。动态路径、外部服务和未登记文件可能遗漏。只读扫描只取路径，不回传源码。
-- links 以稳定契约编号为键，值含 provider 模块、consumers 模块列表、rule 简明约定、tests 必测文件数组。新增需提供方参与，各相关任务的 contracts 引用编号。提供方和消费方同轮时后者 deps 包含前者。参与任务合计必须包含契约测试。已验收契约自动继承并加入批准摘要和相关任务卡。只有 contracts 名称而没有 links 定义的旧式冲突标签不获得上述保护。已登记提供方和文件归属不能静默转移。修订既有契约需高风险流程、decision、review、rollback 和 human。普通局部改动沿用既有约定。脚本检查结构及测试结果，语义是否等价由总控核实。
-- factScope 示例 {"UX":["T2"]}，UX 须先经 fact 登记并列入计划 facts。未指定范围的事实发给全轮，局部事实只发给选定任务。所有事实仍检查指纹。禁止用作用域隐藏全局要求。新增或更改需求、范围、风险均重提计划。
-- trace 精确编号或路径，支持 R1、需求、模块、契约、任务、会话、派单和文件。返回该任务的计划摘要哈希、提交时总控、派单时总控、实际模型、已核对用量、验收证据与事件序号。changes 为已复验文件前后哈希，值相同代表未改变。未取得证明时留空。回执以项目内 SQLite 为依据，Markdown 由操作或 view 重新生成，勿直接改生成物。手动调用 view 可刷新工作区引用。
-- decision 与 incident 是可选的脱敏短文本，各限 500 字。分别登记技术选择原因、事件编号及排障入口。禁止复制原始生产日志、凭证或用户聊天。诊断页还汇总执行异常。运行环境仍负责日志采集和保存。
-
-## V2.0 RC2 授权和版本操作
-
-总控进程使用独立 FLOW_TOKEN 环境凭据（32 随机字节的小写十六进制）。不要写入提示、日志或项目。init 首次绑定公钥由用户在可信环境完成。签名端使用包根目录 owner.py，私钥和口令限用户保管。禁止模型代签。request 动作 生成完整 JSON，动作可为 approve、experience、integrate、discard、rollback。每个签名只对指定动作、项目、计划、任期和版本状态有效。接管另用 transfer-request。签名是独立密钥的证明，不能鉴别聊天发送人。项目数据库和脚本必须可信。
-
-- 计划 integration 默认 candidate。只有用户已在签署整轮计划时明确同意 workspace，才可在验收后执行 integrate 摘要 任期 plan。否则执行 integrate 摘要 任期 合入签名。只替换 writes 范围内文件。已验收不代表已合入，已合入不代表 Git 提交或部署。待合入候选可以用 discard 摘要 任期 放弃签名 结束。不得将丢弃操作当作处理真实工程差异的捷径。
-- rollback 摘要 任期 回退签名 只处理当前最新轮已合入的版本，恢复旧内容，移除本轮新增且仍匹配的文件。recover 摘要 任期 complete 继续中断操作，末参 abort 恢复到操作前。恢复期间不允许正常开发。外部冲突时先核对差异，禁止自动强制覆盖。
-- 新总控在独立进程生成新 FLOW_TOKEN，执行 transfer-request 新总控编号 模型，用户核对 next.cap、项目和上一任后签署。正常交接使用 handoff，紧急恢复使用 takeover。任期轮换后旧凭据仅能提交原派单的迟到回报。待接管结果需检查差异，按上游顺序执行 adopt 派单编号 完整摘要 当前任期，再 verify 派单编号 当前任期。已进入待体验的任务交接时重新验收。已有未合入的终验版本仍需完成合入或放弃。
-- 只对已登记文件做内容校验，无跨进程工作区全局锁。安排独占写入窗口，外部编辑后先核对实际工作区和登记版本。任期、授权、测试结果均不替代操作系统隔离。用户和模型不得共享可读私钥。项目 .control 含历史文件备份和本地状态，不得上传。
+- Default integration is candidate. Use integrate DIGEST TERM plan only with explicit signed workspace approval. Otherwise supply an integration signature. Replace only writes. Acceptance, merge, Git commit and deployment are distinct. discard DIGEST TERM SIGNATURE ends pending candidates without resolving workspace discrepancies.
+- rollback DIGEST TERM SIGNATURE restores the latest merged version and removes matching new files. recover DIGEST TERM complete continues interrupted operations. Use abort to restore the prior state. Suspend development until recovery completes. Never force external conflicts.
+- A new lead generates a fresh FLOW_TOKEN in a separate process. Sign transfer-request NEW_ID MODEL after checking next.cap, project and predecessor. Use handoff normally and takeover for recovery. Old credentials allow only late reports for original tickets. Check diffs and adopt TICKET DIGEST TERM upstream first, then verify TICKET TERM. Repeat pending experience checks. Merge or discard outstanding final candidates.
+- There is no global workspace lock. Reserve exclusive writes and compare external edits with registered versions. Terms and signatures do not isolate processes. Never share private keys with a model or upload .control.

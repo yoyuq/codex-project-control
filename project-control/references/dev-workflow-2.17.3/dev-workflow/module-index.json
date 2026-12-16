@@ -332,7 +332,7 @@
       "origin": "local-customization",
       "snapshot": "user-installed files, 2026-10-09",
       "upstream_commit": null,
-      "modifications": "SKILL.md renamed to guide.md; content bytes preserved; runtime adapter rules are separate.",
+      "modifications": "SKILL.md renamed to guide.md; English adaptation in Project Control RC54 (original digest in snapshot_sha256); runtime adapter rules are separate.",
       "files": [
         {
           "original_path": "agents/openai.yaml",
@@ -342,7 +342,8 @@
         {
           "original_path": "SKILL.md",
           "path": "guide.md",
-          "sha256": "e8ac087dd22b0b270c108fe4b5f404346738cf4b30fcf864fc7a939d52a3450a"
+          "sha256": "8811b71b3e4b7adee1688ed5d6b85d8d96b9298b4792a0d861fd544fd8897c01",
+          "snapshot_sha256": "e8ac087dd22b0b270c108fe4b5f404346738cf4b30fcf864fc7a939d52a3450a"
         }
       ]
     },
@@ -352,7 +353,7 @@
       "origin": "local-customization",
       "snapshot": "user-installed files, 2026-10-09",
       "upstream_commit": null,
-      "modifications": "SKILL.md renamed to guide.md; content bytes preserved; runtime adapter rules are separate.",
+      "modifications": "SKILL.md renamed to guide.md; English adaptation in Project Control RC54 (original digest in snapshot_sha256); runtime adapter rules are separate.",
       "files": [
         {
           "original_path": "agents/openai.yaml",
@@ -362,12 +363,14 @@
         {
           "original_path": "references/verification.md",
           "path": "references/verification.md",
-          "sha256": "d9996cbfcd3e23b50d81dee02c957452eea6821d106514f9701889900f450dfa"
+          "sha256": "46dd50c590c180369435ad45a725842865a728901853b6b133b440549ec73cea",
+          "snapshot_sha256": "d9996cbfcd3e23b50d81dee02c957452eea6821d106514f9701889900f450dfa"
         },
         {
           "original_path": "SKILL.md",
           "path": "guide.md",
-          "sha256": "6a204d28c30d269892c14fbbb7bcd444abb9765743ddc50d1b5155058a89d54c"
+          "sha256": "31955f892f281176f63547156ab1b1176978334cfc96d93e804863625a5a9043",
+          "snapshot_sha256": "6a204d28c30d269892c14fbbb7bcd444abb9765743ddc50d1b5155058a89d54c"
         }
       ]
     },

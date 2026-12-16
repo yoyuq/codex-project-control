@@ -48,42 +48,42 @@ def contract_guard(s,p):
     mods,existing,owners=catalog(s)
     tasks=p['tasks']
     known=set(mods)|{t['module'] for t in tasks.values()}
-    check(len(known)==len({m.casefold() for m in known}),'模块大小写冲突')
+    check(len(known)==len({m.casefold() for m in known}),'Module case collision')
     links=dict(existing)
-    check(isinstance(p.get('links',{}),dict),'links 应为对象')
+    check(isinstance(p.get('links',{}),dict),'links Expected an object')
     for k,v in p.get('links',{}).items():
         ident(k)
-        check(isinstance(v,dict) and set(v)=={'provider','consumers','rule','tests'},'契约字段错误')
+        check(isinstance(v,dict) and set(v)=={'provider','consumers','rule','tests'},'Invalid contract fields')
         a,b=v['provider'],v['consumers']
-        check(a in known and isinstance(b,list) and b and set(b)<=known-{a},'契约端点无效')
-        check(isinstance(v['rule'],str) and 0<len(v['rule'].strip())<=240,'缺契约规则或过长')
-        check(isinstance(v['tests'],list) and v['tests'] and all(isinstance(f,str) for f in v['tests']),'缺契约测试')
+        check(a in known and isinstance(b,list) and b and set(b)<=known-{a},'Invalid contract endpoints')
+        check(isinstance(v['rule'],str) and 0<len(v['rule'].strip())<=240,'Missing or oversized contract rule')
+        check(isinstance(v['tests'],list) and v['tests'] and all(isinstance(f,str) for f in v['tests']),'Missing contract tests')
         if k in existing and existing[k]!=v:
-            check(p['risk'] in ('破坏兼容','迁移','高') and p.get('decision'),'修订既有契约需高风险复核、决策和回退')
-            check(a==existing[k]['provider'] and set(b)>=set(existing[k]['consumers']),'禁止静默移除契约端点')
+            check(p['risk'] in ('Breaking','Migration','High') and p.get('decision'),'Contract revision requires high-risk review, decision and rollback')
+            check(a==existing[k]['provider'] and set(b)>=set(existing[k]['consumers']),'Do not silently remove contract endpoints')
         links[k]=v
     for f in ('decision','incident'):
-        if f in p:check(isinstance(p[f],str) and 0<len(p[f].strip())<=500,'请提供简短脱敏记录')
+        if f in p:check(isinstance(p[f],str) and 0<len(p[f].strip())<=500,'Provide a short sanitized record')
     for t in tasks.values():
-        check(isinstance(t.get('contracts',[]),list) and all(ident(k) for k in t.get('contracts',[])),'契约编号错误')
+        check(isinstance(t.get('contracts',[]),list) and all(ident(k) for k in t.get('contracts',[])),'Invalid contract ID')
     for t in tasks.values():
         for f in t['writes']:
-            check(owners.setdefault(f.casefold(),t['module'])==t['module'],'文件归属冲突 '+f)
+            check(owners.setdefault(f.casefold(),t['module'])==t['module'],'File ownership conflict '+f)
     for k,v in links.items():
         participants={v['provider'],*v['consumers']}
         related=[(key,t) for key,t in tasks.items() if t['module'] in participants]
         updated=p.get('links',{}).get(k) and v!=existing.get(k)
-        if updated:check(any(t['module']==v['provider'] for _,t in related),'契约新增或修改需提供方参与')
+        if updated:check(any(t['module']==v['provider'] for _,t in related),'Provider required for contract changes')
         if related:
-            check(set(v['tests'])<={f for _,t in related for f in t['tests']},'遗漏契约复测 '+k)
+            check(set(v['tests'])<={f for _,t in related for f in t['tests']},'Contract retest omitted '+k)
             for key,t in related:
-                check(k in t.get('contracts',[]),'遗漏契约 '+k+' / '+key)
+                check(k in t.get('contracts',[]),'Missing contract '+k+' / '+key)
                 if t['module']!=v['provider']:
                     for upstream,other in related:
                         if other['module']==v['provider']:
-                            check(upstream in t['deps'],'消费者需依赖提供方 '+upstream)
+                            check(upstream in t['deps'],'Consumer must depend on provider '+upstream)
         for t in tasks.values():
-            if k in t.get('contracts',[]):check(t['module'] in participants,'契约参与方未登记')
+            if k in t.get('contracts',[]):check(t['module'] in participants,'Unregistered contract participant')
     return {k:v['rule'] for k,v in links.items() if any(k in t.get('contracts',[]) for t in tasks.values())}
 
 def trace(s,query=None):
@@ -93,10 +93,10 @@ def trace(s,query=None):
     if s.get('repair'):
         x=s['repair']
         if not query or query in (x['ticket'],x['task'],x['sid']):
-            yield dict(round='未登记',task=x['task'],module='未登记',refs=[],contracts=[],
-                       ticket=x['ticket'],session=x['sid'],controller='未知',executorController='未知',
-                       model=x['model'],planned='未知',tokens=usage.get(x['sid'],{}).get('total'),
-                       writes=[],tests=[],status='外部返工',acceptance=s.get('external_gate','待核实'),
+            yield dict(round='Unregistered',task=x['task'],module='Unregistered',refs=[],contracts=[],
+                       ticket=x['ticket'],session=x['sid'],controller='Unknown',executorController='Unknown',
+                       model=x['model'],planned='Unknown',tokens=usage.get(x['sid'],{}).get('total'),
+                       writes=[],tests=[],status='External rework',acceptance=s.get('external_gate','Unverified'),
                        approval='',proof=None,human='')
     for r in reversed(s['rounds']):
         p=r['plan']
@@ -105,9 +105,9 @@ def trace(s,query=None):
                 sid=a.get('sid','')
                 record=dict(adoptedBy=a.get('adoptedBy'),version=r.get('versionId'),parent=r.get('parent'),rolledBack=r.get('rolledBack'),round='R'+str(r['rev']),task=key,module=t['module'],refs=t['refs'],
                     contracts=t.get('contracts',[]),ticket=a.get('ticket',''),session=sid,
-                    controller=r.get('controller','未知'),executorController=a.get('controller','未知'),model=a.get('model','未知'),planned=t['model'],
+                    controller=r.get('controller','Unknown'),executorController=a.get('controller','Unknown'),model=a.get('model','Unknown'),planned=t['model'],
                     costTicket=a.get('costTicket'),tokens=None if a.get('costTicket') else usage.get(sid,{}).get('total'),writes=t['writes'],tests=t['tests'],
-                    status=a.get('state','未领取'),acceptance=r['state'],approval=r.get('approval',''),
+                    status=a.get('state','Unclaimed'),acceptance=r['state'],approval=r.get('approval',''),
                     proof=r.get('proof',{}).get('exit'),human=r.get('human',''))
                 if not query or query in [key,*t['reads'],*t['writes'],*t['refs'],*record['contracts'],record['round'],record['module'],record['ticket'],sid,record['controller']]:
                     yield record
@@ -138,11 +138,11 @@ def hints(root,mods):
         try:
             path=local(root,f)
             if not path.is_file():
-                yield [m,f,'—','工作区缺失或尚未合入']
+                yield [m,f,'—','Workspace missing or not merged']
                 continue
             if path.suffix not in ('.js','.mjs','.ts','.jsx','.tsx','.cjs','.html'):continue
             if path.stat().st_size>262144:
-                yield [m,f,'—','文件过大，未扫描']
+                yield [m,f,'—','File too large, Not scanned']
                 continue
             text=path.read_text(encoding='utf8')
             for route in set(re.findall(r'/api/[A-Za-z0-9_/-]+',text)):
@@ -151,16 +151,16 @@ def hints(root,mods):
                 dest=posixpath.normpath(posixpath.join(posixpath.dirname(f),rel))
                 target=owners.get(dest)
                 if target!=m and target not in mods[m]['up']:
-                    yield [m,f,target or dest,'静态引用待核实']
+                    yield [m,f,target or dest,'Static reference needs review']
         except (OSError,ValueError):
-            yield [m,f,'—','无法读取']
+            yield [m,f,'—','Cannot read']
 
 
     for route,pairs in routes.items():
         for m,f in pairs:
             for target,_ in pairs:
                 if target!=m and target not in mods[m]['up'] and m not in mods[target]['up'] and m<target:
-                    yield [m,f,target,'共享路径 '+route+'，方向待核实']
+                    yield [m,f,target,'Shared path '+route+', Direction unverified']
 
 def suggest(root,s,files):
     mods,_,_=catalog(s)
@@ -171,57 +171,57 @@ def export(s,root,tables,write,render):
     mods,links,_=catalog(s)
     from knowledge import states
     life=states(s)
-    tables['生命周期']=[['模块','状态']]+[[m,v] for m,v in sorted(life.items())]
-    write('architecture/LIFECYCLE.md',render(tables['生命周期']))
-    arch=tables['架构'][:1]
+    tables['Lifecycle']=[['Module','Status']]+[[m,v] for m,v in sorted(life.items())]
+    write('architecture/LIFECYCLE.md',render(tables['Lifecycle']))
+    arch=tables['Architecture'][:1]
     rows=list(trace(s))
     join=lambda items:','.join(sorted(items)) or '—'
-    chain=[['轮次','需求','模块','任务','派单','会话','模型','执行','验收','写入','测试']]
+    chain=[['Round','Requirement','Module','Task','Assignment','sessions','Model','Workers','Acceptance','Writes','Tests']]
     for x in rows:
         chain.append([x['round'],join(x['refs']),x['module'],x['task'],x['ticket'],x['session'],
                       x['model'],x['status'],x['acceptance'],join(x['writes']),join(x['tests'])])
-    tables['追溯']=chain
-    tables['契约']=[['编号','提供方','消费方','规则','必测']]+[
+    tables['Traceability']=chain
+    tables['Contracts']=[['ID','Provider','Consumer','Rule','Required test']]+[
         [k,v['provider'],join(v['consumers']),v['rule'],join(v['tests'])] for k,v in links.items()]
-    tables['待核实']=[['模块','文件','引用','状态'],*sorted(hints(root,mods))]
+    tables['Unverified']=[['Module','Files','Reference','Status'],*sorted(hints(root,mods))]
     write('TRACE.md',render(chain))
 
-    req=[['轮次','状态','编号','内容','强制','任务']]
-    decisions=[['轮次','状态','目标','决策说明','回退','计划总控']]
-    diag=[['轮次','派单','状态','说明']]
+    req=[['Round','Status','ID','Content','Required','Task']]
+    decisions=[['Round','Status','Goal','Decision rationale','Rollback','Planned lead']]
+    diag=[['Round','Assignment','Status','Description']]
     for r in s['rounds']:
         n='R'+str(r['rev'])
         p=r['plan']
         for k,v in p['requirements'].items():
-            req.append([n,r['state'],k,v,'是' if k in p['hard'] else '',join(t for t,d in p['tasks'].items() if k in d['refs'])])
-        decisions.append([n,r['state'],p['goal'],p.get('decision','未登记'),p.get('rollback','—'),r.get('controller','未知')])
-        if p.get('incident'):diag.append([n,'—','登记',p['incident']])
+            req.append([n,r['state'],k,v,'Yes' if k in p['hard'] else '',join(t for t,d in p['tasks'].items() if k in d['refs'])])
+        decisions.append([n,r['state'],p['goal'],p.get('decision','Unregistered'),p.get('rollback','—'),r.get('controller','Unknown')])
+        if p.get('incident'):diag.append([n,'—','Register',p['incident']])
         for k,t in p['tasks'].items():
             write('tasks/'+n+'/'+k+'.md',t['result']+'\n\n'+dump(t))
     for a in s['attempts'].values():
-        if a['state'] not in ('执行中','复验通过','待复验'):
-            diag.append(['R'+str(a['rev']),a['ticket'],a['state'],a.get('feedback','未知')])
+        if a['state'] not in ('Running','Verification passed','Awaiting verification'):
+            diag.append(['R'+str(a['rev']),a['ticket'],a['state'],a.get('feedback','Unknown')])
     write('diagnostics/INDEX.md',render(diag))
     write('requirements/INDEX.md',render(req))
     write('requirements/PREFERENCES.md',dump(s['prefs']))
     write('architecture/DECISIONS.md',render(decisions))
-    write('architecture/CONTRACTS.md',render(tables['契约']))
-    write('architecture/REVIEW.md',render(tables['待核实']))
-    write('RISKS.md',render(tables['风险'])+'\n\n'+render(diag))
-    edges=[['提供方','下游','关系']]
+    write('architecture/CONTRACTS.md',render(tables['Contracts']))
+    write('architecture/REVIEW.md',render(tables['Unverified']))
+    write('RISKS.md',render(tables['Risk'])+'\n\n'+render(diag))
+    edges=[['Provider','Downstream','Relationship']]
     for m,d in sorted(mods.items()):
         if life.get(m)!='archived':arch.append([m,*[join(d[k]) for k in ('reads','writes','contracts','up')]])
         for up in sorted(d['up']):
             edges.append([up,m,join(k for k,v in links.items() if v['provider']==up and m in v['consumers'])])
         base='modules/'+m+'/'
         tasks=[chain[0]]+[row for row in chain[1:] if row[2]==m]
-        rules=[tables['契约'][0]]+[row for row in tables['契约'][1:] if row[0] in d['contracts']]
-        write(base+'README.md','## '+m+' · 已合入范围累计\n\n'+life[m]+'\n\n'+render([arch[0],[m,*[join(d[k]) for k in ('reads','writes','contracts','up')]]])+
-              '\n\n影响范围 '+join(set(closure(mods,[m]))-{m})+'\n\n'+render(rules)+'\n\n## 按轮维护与当前任务\n\n'+render(tasks))
+        rules=[tables['Contracts'][0]]+[row for row in tables['Contracts'][1:] if row[0] in d['contracts']]
+        write(base+'README.md','## '+m+' · Cumulative merged scope\n\n'+life[m]+'\n\n'+render([arch[0],[m,*[join(d[k]) for k in ('reads','writes','contracts','up')]]])+
+              '\n\n Impact '+join(set(closure(mods,[m]))-{m})+'\n\n'+render(rules)+'\n\n## Round history and current work\n\n'+render(tasks))
         write(base+'TESTS.md',join(d['tests']))
-    tables['架构']=arch
-    tables['依赖']=edges
+    tables['Architecture']=arch
+    tables['Dependencies']=edges
     write('architecture/DEPENDENCIES.md',render(edges))
-    write('architecture/DATAFLOW.md','已登记契约提供方与消费方。实际数据方向需结合规则判断。\n\n'+render(tables['契约']))
+    write('architecture/DATAFLOW.md','Registered contract providers and consumers. Check rules to determine actual data flow. \n\n'+render(tables['Contracts']))
     for who in {a['sid'] for a in s.get('controllers',[])}|{s['controller'],*(a.get('controller') for a in s['attempts'].values()),*(r.get('controller') for r in s['rounds'])}-{None}:
-        write('sessions/controller-'+sha(who.encode())[:16]+'/work.md','总控 '+who+'\n\n登记用量 '+str(summarize(s['usage'])['parts'].get(who,{}).get('total','未知'))+'\n\n'+render([decisions[0]]+[line for line in decisions[1:] if line[-1]==who])+'\n\n'+render([chain[0]]+[line for line,x in zip(chain[1:],rows) if x['executorController']==who]))
+        write('sessions/controller-'+sha(who.encode())[:16]+'/work.md','Lead '+who+'\n\n Record usage '+str(summarize(s['usage'])['parts'].get(who,{}).get('total','Unknown'))+'\n\n'+render([decisions[0]]+[line for line in decisions[1:] if line[-1]==who])+'\n\n'+render([chain[0]]+[line for line,x in zip(chain[1:],rows) if x['executorController']==who]))

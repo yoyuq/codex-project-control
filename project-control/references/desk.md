@@ -1,10 +1,10 @@
-# RC26 日常操作
+# RC26 daily operations
 
-当前总控按 [接入协议](current.md) 用 here 初始化。单独使用旧脚本入口时才需要 launch 和 meter-full。每任、每次版本变化后先核对独立题库。签名域更新为 project-control/2.0-rc26。旧库要从静止副本继承，不能直接覆盖。
+Initialize the active lead with `here` as described in [Current session](current.md). Legacy standalone entry points used `launch` and `meter-full`. Repeat the independent exam after each handoff and version change. RC26 introduced the project-control/2.0-rc26 signing domain. Import old databases from idle copies. Never overwrite them.
 
-1. 用户说“继续项目”时执行 resume。保存 cursor，后续用 resume 游标。changed 为 false 时沿用原摘要。事务进行中等待再查，不重新派单。摘要仅提示下一步，授权以正式签名和派单前检查为准。
-2. 用户提出修改时用 focus 相对文件路径，多个用逗号分隔。查询直接和间接下游、模块、接口、相关测试、近期五条合入及当前运行版本的错误编号。只输出相关标识和摘要。partial 为 true 时按需 inspect 或 trace。静态分析不能覆盖动态调用或证明业务含义。
-3. 用 grill-me 逐个澄清关键未知项。先审需求、禁令、依赖、偏好和验收条件。准备计划时执行 prepare 文件。输出预计首次执行调用数、写入清单、理由、风险、预算和完整计划位置。首次执行数不含总控、返工和另行复核。仍有活动轮次时先处理，不能覆盖。准备阶段不会启动代理。方向变化用独立签名 redirect。
-4. 高风险需独立 peer 审查。逐项向用户展示取舍与回退，整轮明确同意后由可信所有者独立核对 request approve 并签署。approve 后才能 wave。只执行已批准的内容。修订或超预算必须停下核对。不能自动信任代码或签名。
-5. 通过 gate、suite、review、experience 分层验收，视觉单独派单，手机和桌面分别核对。真人反馈分别记录。合入前核实候选及授权，独立结束计量 meter-close 和 receipts。总控交接前先结算，新任新会话单独计量。
-6. 复杂调度、局部片段、localEdits、偏好回访和独立签名见 [进阶协议](runtime.md)。上次被拒的偏好不得继续注入。计量有缺口、质量不等或缺真人确认时不得报告等质节省。
+1. To continue, run `resume`. Keep the cursor and pass it next time. Reuse the summary when changed is false. Wait for open transactions instead of dispatching again. Summaries suggest actions. Signatures and preflight checks authorize them.
+2. Use `focus` with comma-separated relative paths. Inspect downstream modules, interfaces, tests, the five most recent merges and error IDs for the running version. Return only relevant IDs and summaries. If partial is true, use inspect or trace. Static analysis cannot establish dynamic calls or business meaning.
+3. Use grill-me for critical uncertainties, one at a time. Review requirements, restrictions, dependencies, preferences and checks. Resolve active rounds before `prepare FILE`. Show estimated first attempts, writes, rationale, risk, budget and the full plan location. Estimates exclude lead, rework and separate reviews. Preparation starts no agents. Sign direction changes separately with redirect.
+4. High risk requires independent peer review. Show tradeoffs and rollback. After explicit approval of the round, the trusted owner checks and signs request approve independently. Run approve before wave. Stop on revisions or budget overruns. Never trust code or signatures automatically.
+5. Use gate, suite, review and experience. Assign visual work separately and check desktop and mobile. Record human feedback separately. Check candidate and permissions before merging. Close usage with meter-close and receipts before handoff. Meter the new session separately.
+6. See [Advanced operations](runtime.md) for scheduling, snippets, localEdits, preference review and signatures. Do not reuse rejected preferences or claim equal-quality savings with usage gaps, unequal quality or missing human confirmation.

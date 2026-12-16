@@ -3,12 +3,12 @@ from core import check,ident,dump,sha,summarize
 from collections import defaultdict
 
 def observe(c,key,module,text,source):
-    check(0<len(text.strip())<=160 and 0<len(source.strip())<=100,'请只登记脱敏短偏好及来源编号')
+    check(0<len(text.strip())<=160 and 0<len(source.strip())<=100,'Register short sanitized preferences and source IDs only')
     ident(key)
     if module!='*':ident(module)
-    with c.tx('登记偏好线索') as s:
+    with c.tx('Record preference signal') as s:
         rows=s.setdefault('signals',[])
-        check(not any(x['key']==key and x['source']==source for x in rows),'同一反馈不得重复学习')
+        check(not any(x['key']==key and x['source']==source for x in rows),'Do not learn twice from same feedback')
         rows.append(dict(key=key,module=module,text=text,source=source,seq=s['seq']+1))
         s['_detail']=dict(key=key,module=module)
 
@@ -18,7 +18,7 @@ def candidates(s):
         if x['seq']>s.get('revoked',{}).get(x['key'],0):
             groups[x['key'],x['module']][x['text']].append(x['source'])
     return [dict(key=k,module=m,text=t,refs=sorted(set(refs)),id=sha(dump([k,m,t,refs]).encode())[:24],
-                 status='冲突' if len(v)>1 else '待确认' if len(set(refs))>=2 else '样本不足')
+                 status='Conflict' if len(v)>1 else 'Awaiting confirmation' if len(set(refs))>=2 else 'Insufficient samples')
         for (k,m),v in groups.items() for t,refs in v.items()]
 
 def select(s,p):
@@ -32,22 +32,22 @@ def select(s,p):
     seen=set()
     for key in p.get('useSignals',[]):
         v=available.get(key)
-        check(v and v['status']=='待确认' and v['key'] not in seen,'偏好冲突、重复或依据不足')
+        check(v and v['status']=='Awaiting confirmation' and v['key'] not in seen,'Preference conflict, Duplicate or insufficient evidence')
         seen.add(v['key'])
         chosen[v['key']]=dict(v,at=s['seq']+1)
     for key in seen:
-        check(key not in s['prefs'] or s['prefs'][key]['text']==chosen[key]['text'],'明确偏好冲突，请撤销旧值')
+        check(key not in s['prefs'] or s['prefs'][key]['text']==chosen[key]['text'],'Explicit preference conflict, Revoke previous value')
     eligible=__import__('experience').filtered(s,chosen)
-    check(seen<=eligible.keys(),'该偏好有负反馈，需重新对齐')
+    check(seen<=eligible.keys(),'Negative feedback on this preference, Realignment needed')
     return eligible
 
 def scoped(p,t):
     out=list(p['preferences'])
     active={k:v['text'] for k,v in p.get('learned',{}).items() if v['module'] in ('*',t['module'])}
     for k,v in p.get('profile',{}).items():
-        check(isinstance(v,dict),'错误的个人偏好')
+        check(isinstance(v,dict),'Invalid personal preference')
         ident(k)
-        check(isinstance(v,dict) and set(v)=={'module','text','source'} and isinstance(v['text'],str) and 0<len(v['text'])<=160 and v['source'],'个人偏好需明确来源与范围')
+        check(isinstance(v,dict) and set(v)=={'module','text','source'} and isinstance(v['text'],str) and 0<len(v['text'])<=160 and v['source'],'Personal preferences need a source and scope')
         if v['module'] in ('*',t['module']):active.setdefault(k,v['text'])
     return list(dict.fromkeys(out+list(active.values())))
 
@@ -55,16 +55,16 @@ def audit(rows):
     seen=set()
     totals=defaultdict(int)
     for x in rows:
-        check(x['sid'] and x['sid'] not in seen,'会话重复')
+        check(x['sid'] and x['sid'] not in seen,'Duplicate session')
         seen.add(x['sid'])
-        check(all(type(x[k])==int and x[k]>=0 for k in ('input','cached','output','total')),'缺失或非法用量')
-        check(x['cached']<=x['input'] and x['input']+x['output']==x['total'],'用量不一致')
-        check(x['category'] in ('管理','工程','复核'),'类别未知')
+        check(all(type(x[k])==int and x[k]>=0 for k in ('input','cached','output','total')),'Missing or invalid usage')
+        check(x['cached']<=x['input'] and x['input']+x['output']==x['total'],'Usage mismatch')
+        check(x['category'] in ('Management','Engineering','Review'),'Unknown category')
         for k in ('input','output','cached','total'):totals[k]+=x[k]
         totals[x['category']]+=x['total']
-    check(seen,'缺少会话')
+    check(seen,'Missing session')
     return dict(totals,sessions=len(seen),uncached=totals['input']-totals['cached'],
-                managementPercent=round(totals['管理']*100/totals['total'],2) if totals['total'] else None)
+                managementPercent=round(totals['Management']*100/totals['total'],2) if totals['total'] else None)
 
 def lessons(s):
     u=summarize(s['usage'])
@@ -73,9 +73,9 @@ def lessons(s):
         t=s['rounds'][x['rev']-1]['plan']['tasks'][x['task']]
         d=groups[t['module']+'/'+x['model']]
         d['attempts']+=1
-        d['failures']+=int(x['state'] in ('失败','阻塞'))
+        d['failures']+=int(x['state'] in ('Failure','Blocked'))
         part=u['parts'].get(x.get('sid'))
         if not part or x.get('unknown'):d['missing']+=1
         else:d['known']+=part['total']
-    return [{'group':k,**v,'advice':'先修复计量' if v['missing'] else '复核拆分与契约' if v['failures']>=2 else '继续收集'} for k,v in sorted(groups.items())]
+    return [{'group':k,**v,'advice':'Fix accounting first' if v['missing'] else 'Review breakdown and contracts' if v['failures']>=2 else 'Keep collecting'} for k,v in sorted(groups.items())]
 

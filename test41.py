@@ -8,7 +8,7 @@ class Test(unittest.TestCase):
  def setUp(self):
     d=tempfile.TemporaryDirectory();self.addCleanup(d.cleanup);self.c=Project(d.name)
     self.t=dict(module='a',writes=['a.py'],tests=['verify'],refs=['F'])
-    self.p=dict(goal='demo',confirmed=True,risk='普通',hard=['F'],requirements=dict(F='retain',extra='SECRET'),tasks=dict(x=self.t),history='SECRET')
+    self.p=dict(goal='demo',confirmed=True,risk='Ordinary',hard=['F'],requirements=dict(F='retain',extra='SECRET'),tasks=dict(x=self.t),history='SECRET')
  def test_short(self):
     with patch.object(h,'recent_size',return_value=300):self.assertEqual(h.route(self.c,self.p)['route'],'current')
  def test_unknown(self):
@@ -22,7 +22,7 @@ class Test(unittest.TestCase):
     self.t['refs']=[]
     with self.assertRaises(ValueError):h.packet(self.c,self.p)
  def test_limit(self):
-    self.p['goal']='测'*1700
+    self.p['goal']='Test'*1700
     with self.assertRaises(ValueError):h.packet(self.c,self.p)
  def test_boundary(self):
     for k in ['../x','.workflow/x','.control/x','.env','a/../b']:

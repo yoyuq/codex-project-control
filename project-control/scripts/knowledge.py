@@ -15,20 +15,20 @@ def states(s):
 def validate(s,p):
     life=states(s)
     changes=p.get('lifecycle',{})
-    check(isinstance(changes,dict),'生命周期应为映射')
+    check(isinstance(changes,dict),'Lifecycle must be a mapping')
     known=set(life)|{t['module'] for t in p['tasks'].values()}
     for m,status in changes.items():
-        check(m in known and status in ('active','stable','deprecated','archived'),'模块或状态不存在')
-    if changes:check(p.get('decision'),'变更模块状态需要说明原因')
+        check(m in known and status in ('active','stable','deprecated','archived'),'Unknown module or status')
+    if changes:check(p.get('decision'),'Explain module status changes')
     life.update(changes)
     for t in p['tasks'].values():
-        check(life.get(t['module'])!='archived','先重新激活归档模块')
+        check(life.get(t['module'])!='archived','Reactivate archived module first')
     mods,links,owners=ledger.catalog(s)
     for m,status in life.items():
         if status!='archived':continue
-        check(not any(m in d['up'] and life.get(k)!='archived' for k,d in mods.items()),'仍有活动下游')
-        check(not any(m in [v['provider'],*v['consumers']] for v in {**links,**p.get('links',{})}.values()),'先处理接口契约')
-        check(not any(owners.get(f.casefold())==m for t in p['tasks'].values() for f in t['reads']),'仍在引用已归档模块')
+        check(not any(m in d['up'] and life.get(k)!='archived' for k,d in mods.items()),'Active downstream modules remain')
+        check(not any(m in [v['provider'],*v['consumers']] for v in {**links,**p.get('links',{})}.values()),'Resolve interface contracts first')
+        check(not any(owners.get(f.casefold())==m for t in p['tasks'].values() for f in t['reads']),'Archived module still referenced')
 
 def inventory(c,s,limit=1500):
     mods,links,owners=ledger.catalog(s)
@@ -80,10 +80,10 @@ def review(s,p):
     impact=ledger.impact(s,writes)
     missing=set(impact['tests'])-{f for t in p['tasks'].values() for f in t['tests']}
     flags=[]
-    if missing:flags.append('历史关联测试未纳入')
-    if p['risk']!='普通':flags.append('高风险')
-    if len({t['module'] for t in p['tasks'].values()})>=3:flags.append('多模块')
-    if any(t.get('rewrite') for t in p['tasks'].values()):flags.append('完整替换')
+    if missing:flags.append('Historical tests missing')
+    if p['risk']!='Ordinary':flags.append('High risk')
+    if len({t['module'] for t in p['tasks'].values()})>=3:flags.append('Multiple modules')
+    if any(t.get('rewrite') for t in p['tasks'].values()):flags.append('Full replacement')
     return dict(review=flags,affected=impact['affected'],suggestedTests=sorted(missing),
                 uncovered=sorted(set(p['requirements'])-{i for t in p['tasks'].values() for i in t['refs']}))
 

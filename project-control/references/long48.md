@@ -1,2 +1,3 @@
-# RC48 多轮维护
-普通、已审阅、独立工程副本使用 long48.py。项目外目录存放 plan.json 和可信 accept.py。先整轮确认，不能修改在途计划。由原生宿主按轮次、职责开启独立会话，发送根目录、状态路径、lane、负责人、任期及约束，禁止继承聊天。每名执行者 claim 后只改自己的文件，再 advance 提交票据与短回执。等待本地同步，pass 后再进入下一轮。只在异常、需要接管或结束时唤醒总控。出现超时先确认活动状态，不能直接重发。交接 brief 仅供参考，规则以卡片为准。详见产品根目录 RC48使用指南.md。
+# RC48 multi-round maintenance
+
+Use long48.py with an approved ordinary checkout. Store plan.json and a trusted accept.py in a separate state directory. Approve the entire round before starting. Do not edit active plans. The host starts native sessions by lane and supplies root, state directory, owner, lane, term and restrictions without chat history. Workers claim their file scope and advance with ticket and note. Wait for joint acceptance. Continue only on pass. Escalate exceptions, handoff and completion. After timeouts verify active work before resubmission. Use the card for rules and the brief for reference. See [RC48 guide](../../GUIDE-RC48.md).

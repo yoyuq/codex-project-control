@@ -14,7 +14,7 @@
     "admin",
     "templates"
   ],
-  "priority": "优先处理列表视图的上下文兼容问题",
+  "priority": "Prioritize context compatibility in list views",
   "risk": "ordinary",
   "root": "D:/work/project",
   "tasks": {
@@ -77,5 +77,5 @@
       ]
     }
   },
-  "title": "Django 5.2.9 · 分页窗口维护"
+  "title": "Django 5.2.9 · Pagination window maintenance"
 }

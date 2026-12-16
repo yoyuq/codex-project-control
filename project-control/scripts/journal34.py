@@ -3,7 +3,7 @@ import re,json
 from core import check,dump,sha,summarize,atomic,authority
 SCHEMA='work/1'
 def clean(text):
-    if not isinstance(text,str) or len(text)>280 or re.search(r'(?i)bearer|token|secret|password|api.?key|sk-|密钥|密码|[\w.+-]+@[\w.-]+|https?://|\d{11}|[a-z0-9_+/=-]{32,}|\x60\x60\x60|[\x00-\x1f]',text):return ''
+    if not isinstance(text,str) or len(text)>280 or re.search(r'(?i)bearer|token|secret|password|api.?key|sk-|secret key|\u5bc6\u94a5|\u5bc6\u7801|[\w.+-]+@[\w.-]+|https?://|\d{11}|[a-z0-9_+/=-]{32,}|\x60\x60\x60|[\x00-\x1f]',text):return ''
     return text.strip()
 def notes(answer):
     if not isinstance(answer,dict):return {}
@@ -15,19 +15,19 @@ def reason(value,task,shared):
     return clean(value) or ''
 def progress(c,ticket,epoch,phase,text):
     note=clean(text)
-    check(phase in ('分析','实施','自检','求助') and 0<len(note)<=120 and not re.search(r'[<>|]',note),'仅接收短进展')
-    with c.tx('任务进展') as s:
+    check(phase in ('Analysis','Implementation','Self-check','Help requested') and 0<len(note)<=120 and not re.search(r'[<>|]',note),'Short progress messages only')
+    with c.tx('Task progress') as s:
         authority.access(s,c.token,epoch)
         a=s['attempts'][ticket]
         r=s['rounds'][-1]
         c.guard(s,r)
-        check(a['rev']==r['rev'] and a['epoch']==epoch and a['state']=='执行中','旧任务或已回报')
+        check(a['rev']==r['rev'] and a['epoch']==epoch and a['state']=='Running','Stale or reported task')
         seen=a.setdefault('updates',[])
-        check(len(seen)<4 and phase not in [x['phase'] for x in seen],'只记录阶段变化')
-        check(not seen or phase=='求助' or phase in ('实施','自检') and seen[-1]['phase']=='分析' or phase=='自检' and seen[-1]['phase']=='实施','阶段倒退')
+        check(len(seen)<4 and phase not in [x['phase'] for x in seen],'Record phase changes only')
+        check(not seen or phase=='Help requested' or phase in ('Implementation','Self-check') and seen[-1]['phase']=='Analysis' or phase=='Self-check' and seen[-1]['phase']=='Implementation','Phase regression')
         row=dict(seq=s['seq']+1,phase=phase,note=note)
         seen.append(row)
-        if phase=='求助':r['state']='已请求暂停'
+        if phase=='Help requested':r['state']='Pause requested'
         s['_detail']=dict(ticket=ticket,phase=phase)
     return row
 def records(s):
@@ -41,15 +41,15 @@ def records(s):
         sid=a.get('sid')
         update=a.get('updates',[])
         note=clean(a.get('workerNote',a.get('reason')))[:120]
-        if t['model']=='local' and proof:note='精确替换并复验 '+', '.join(changed)[:48]+' · '+clean(t['result'])[:50]
+        if t['model']=='local' and proof:note='Apply exact replacements and verify '+', '.join(changed)[:48]+' · '+clean(t['result'])[:50]
         receipt=dict(model=a['model'],sid=sid,feedback=a.get('feedback'),note=note,changed=changed,
             testHash=proof.get('outputHash'),sharedWith=a.get('costTicket'),tokens=None if a.get('costTicket') or a.get('unknown') else usage.get(sid,{}).get('total'),ended=a.get('ended'))
         yield dict(**ident,request=dict(card=a['card'],planned=t['model'],deps=t['deps'],budget=p['budget']),
-            progress=dict(started=a['started'],updates=update,state=a['state'],roundState=r['state'],merged=bool(r.get('published') and not r.get('rolledBack') and proof and a['state']=='复验通过')),
+            progress=dict(started=a['started'],updates=update,state=a['state'],roundState=r['state'],merged=bool(r.get('published') and not r.get('rolledBack') and proof and a['state']=='Verification passed')),
             receipt=receipt)
 def export(s,root):
     rows=list(records(s));modules={};journal={}
-    lines=[['轮次','模块','任务','状态','执行者','工作简记（自述仅供参考）']]
+    lines=[['Round','Module','Task','Status','Worker','Work note (Self-report for reference only)']]
     for x in rows:
         m=x['module'];p=x['progress'];r=x['receipt'];k=x['ticket']
         line=[x['round'],m,x['task'],p['state'],r['model'],r['note'] or (p['updates'][-1]['note'] if p['updates'] else '—')]
@@ -58,7 +58,7 @@ def export(s,root):
         mod=modules.setdefault(m,dict(active=[],history=[],lastMerged=None))
         mod['history'].append(dict(ticket=k,round=x['round'],model=r['model'],sid=r['sid'],state=p['state']))
         if p['merged']:mod['lastMerged']=k
-        if x['round']==s['rev'] and p['state']=='执行中' and p['roundState']=='已批准':mod['active'].append(k)
+        if x['round']==s['rev'] and p['state']=='Running' and p['roundState']=='Approved':mod['active'].append(k)
     for rev,batch in journal.items():atomic(root/'work'/('R%d.json'%rev),dump(batch))
     atomic(root/'work'/'modules.json',dump(dict(schema=SCHEMA,project=s['project'],seq=s['seq'],modules=modules)))
     return lines

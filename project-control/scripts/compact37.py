@@ -9,7 +9,7 @@ def catalog(exe='codex'):
     for m in original['models']:
         if m['slug'] in ('gpt-6.3-astra','gpt-6.2-sol'):
             models.append(dict(m,experimental_supported_tools=[],supports_search_tool=False,tool_mode=None,apply_patch_tool_type=None,shell_type='disabled'))
-    if len(models)!=2:raise ValueError('宿主模型目录变化')
+    if len(models)!=2:raise ValueError('Host model catalog changed')
     return dict(models=models)
 def encoded():
     return json.dumps(catalog(),sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
@@ -18,7 +18,7 @@ def identity():
 @contextmanager
 def text_only(expected=None):
     body=encoded()
-    if expected and hashlib.sha256(body).hexdigest()!=expected:raise ValueError('运行时模型目录变化')
+    if expected and hashlib.sha256(body).hexdigest()!=expected:raise ValueError('Runtime model catalog changed')
     with tempfile.TemporaryDirectory() as tmp:
         f=Path(tmp)/'text-only.json'
         f.write_bytes(body)

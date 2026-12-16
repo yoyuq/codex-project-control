@@ -6,9 +6,9 @@ import re
 def level(p):
     tasks=p.get('tasks',{})
     if not tasks:
-        check(set(p)=={'question'} and isinstance(p['question'],str) and p['question'].strip(),'咨询仅允许问题')
-        return dict(mode='L0',calls=0,next='只读回答，不执行')
-    critical=p['risk']!='普通' or any(p.get(k) for k in ('migration','breaking','links','lifecycle'))
+        check(set(p)=={'question'} and isinstance(p['question'],str) and p['question'].strip(),'Consultation limited to questions')
+        return dict(mode='L0',calls=0,next='Read-only answer, No execution')
+    critical=p['risk']!='Ordinary' or any(p.get(k) for k in ('migration','breaking','links','lifecycle'))
     calls=sum(t.get('model')!='local' for t in tasks.values())
     if p.get('oneCall') and calls:calls=1
     for t in tasks.values():
@@ -22,7 +22,7 @@ def level(p):
             and t.get('routing',{}).get('complexity')!='deep'
             and not re.search(r'\.(css|html|vue|jsx|tsx|svg)$',t['writes'][0],re.I)):
             mode='L1'
-    return dict(mode=mode,calls=calls,next='整轮确认',parallel=min(calls,p.get('parallel',1),2))
+    return dict(mode=mode,calls=calls,next='Round confirmation',parallel=min(calls,p.get('parallel',1),2))
 
 def recall(c,s,p):
     """Suggest narrow evidence. Unverified text never goes to a worker."""
@@ -64,23 +64,23 @@ def split(p):
     for k,t in tasks.items():
         for path in t['writes']:
             old=owners.setdefault(path.casefold(),k)
-            if old!=k:errors.append('写入冲突 '+old+'/'+k)
+            if old!=k:errors.append('Write conflict '+old+'/'+k)
     signatures={}
     for k,t in tasks.items():
         for f in t['reads']:
             source=owners.get(f.casefold())
-            if source and source not in t['deps']:errors.append('缺上游 '+source+' → '+k)
+            if source and source not in t['deps']:errors.append('Missing upstream '+source+' → '+k)
         signature=(t['module'],t.get('role','logic'),tuple(sorted(set(t['refs'])-set(p['hard']))))
         if signature in signatures and not t.get('separate') and not p.get('splitReason','').strip():
-            notes.append('核对是否合并 '+signatures[signature]+'/'+k)
+            notes.append('Consider combining '+signatures[signature]+'/'+k)
         signatures[signature]=k
-        if len(t['writes'])>4 and len(t['ac'])<2:notes.append('补充多文件验收 '+k)
+        if len(t['writes'])>4 and len(t['ac'])<2:notes.append('Add multi-file checks '+k)
     pending={k:set(t['deps']) for k,t in tasks.items()}
     waves=[]
     while pending:
         ready=sorted(k for k,v in pending.items() if not v)
         if not ready:
-            errors.append('依赖成环或上游不存在')
+            errors.append('Cycle or missing upstream')
             break
         waves.append(ready)
         for k in ready:del pending[k]
@@ -99,23 +99,23 @@ def failures(s,t):
         r=s['rounds'][a['rev']-1]
         old=r['plan']['tasks'][a['task']]
         if r.get('rolledBack') or old['module']!=t['module'] or not paths.intersection(x.casefold() for x in old.get('writes',[])):continue
-        if a['state'] in ('失败','复验通过') and a.get('sid') and a.get('model')=='gpt-6.2-sol':
+        if a['state'] in ('Failure','Verification passed') and a.get('sid') and a.get('model')=='gpt-6.2-sol':
             matches.append((a['seq'],a['state']))
     count=0
     for _,state in sorted(matches,reverse=True):
-        if state=='复验通过':break
+        if state=='Verification passed':break
         count+=1
     return count
 
 def calibrate(s,t,info):
     count=failures(s,t)
     if count>=2 or t.get('repairOf'):
-        return dict(info,complexity='deep',recentFailures=count,reason='返工或同范围连续失败，重新审批前升级')
+        return dict(info,complexity='deep',recentFailures=count,reason='Rework or repeated failure in scope, Escalate before reapproval')
     return info
 
 def redirect(c,s,changed):
     import review
-    check(s['rounds'] and 0<len(changed)<=30,'缺少轮次或变更清单')
+    check(s['rounds'] and 0<len(changed)<=30,'Missing round or changes')
     p=s['rounds'][-1]['plan']
     refs=set(changed)&p['requirements'].keys()
     files=set(changed)-refs
@@ -132,18 +132,18 @@ def redirect(c,s,changed):
         stop.update(users)
     return dict(plan=s['rounds'][-1]['hash'],pause=sorted(stop),recheck=sorted(tasks.keys()-stop),
                 tests=sorted({f for k in stop for f in tasks[k]['tests']}),facts=sorted(facts),
-                next='先暂停并核实在途任务，再签署改向并重审。未命中也需人工核对。',advisory=True)
+                next='Pause and check pending tasks, then sign change and review. Check manually even without matches. ',advisory=True)
 
 RUBRICS={
- 'game':['固定种子与胜负','撤销、重启与下一关','双屏宽与帧时间','真人画面及操作'],
- 'web':['权限与数据范围','分页、空态及失败恢复','双屏宽与交互','真人视觉及操作'],
- 'algorithm':['随机等价及边界','含预处理五轮中位数至少两倍','资源上限'],
- 'service':['授权隔离','幂等与并发','失败回滚','接口兼容'],
- 'desktop':['启动与退出','高分屏','资源与恢复'],
- 'refactor':['行为等价','调用方回归','版本回退'],
- 'other':['原始需求','异常与边界','可回退性']}
+ 'game':['Fixed seed and win/loss','Revoke, Restart and next level','Two viewports and frame times','Human visual and control checks'],
+ 'web':['Permissions and data scope','Pagination, Empty state and failure recovery','Two viewports and interaction','Human UI and interaction checks'],
+ 'algorithm':['Random equivalence and boundaries','At least 2x median over five runs including preprocessing','Resource limits'],
+ 'service':['Authorization isolation','Idempotency and concurrency','Rollback on failure','API compatibility'],
+ 'desktop':['Startup and exit','High DPI','Resources and recovery'],
+ 'refactor':['Behavioral equivalence','Caller regression','Version rollback'],
+ 'other':['Original requirement','Exceptions and boundaries','Reversibility']}
 def rubric(s,p):
-    check(isinstance(p.get('qualityTags',[]),list) and all(x in ('desktop','refactor') for x in p.get('qualityTags',[])),'错误的质量标签')
+    check(isinstance(p.get('qualityTags',[]),list) and all(x in ('desktop','refactor') for x in p.get('qualityTags',[])),'Invalid quality label')
     kind=(s.get('mission') or {}).get('domain','other')
     tags=[kind]+[x for x in ('desktop','refactor') if x in p.get('qualityTags',[])]
     return {k:RUBRICS[k] for k in tags}
@@ -155,9 +155,9 @@ def metric(value):
 def benchmark(v):
     from statistics import median
     rows=v['samples']
-    check(v.get('includesSetup') is True and len(rows)==2 and len(rows[0])==len(rows[1])>=5 and all(metric(x) for row in rows for x in row),'缺少五轮含预处理的双组样本')
+    check(v.get('includesSetup') is True and len(rows)==2 and len(rows[0])==len(rows[1])>=5 and all(metric(x) for row in rows for x in row),'Missing five paired runs including preprocessing')
     ratio=median(rows[0])/median(rows[1])
-    check(metric(ratio) and ratio>=2,'算法未达到两倍')
+    check(metric(ratio) and ratio>=2,'Algorithm below 2x')
     return ratio
 
 def prefer(s,p):
@@ -169,7 +169,7 @@ def prefer(s,p):
     p['learned']={k:v for k,v in p['learned'].items() if k not in explicit}
     domain=(s.get('mission') or {}).get('domain','other')
     for k,v in list(p['profile'].items()):
-        check(isinstance(v,dict),'个人偏好记录无效')
+        check(isinstance(v,dict),'Invalid personal preference record')
         if 'domain' in v and v['domain']!=domain:del p['profile'][k]
         elif 'domain' in v:p['profile'][k]={a:b for a,b in v.items() if a!='domain'}
     p['preferenceSeq']=s['seq']
@@ -178,13 +178,13 @@ def prefer(s,p):
 def validate_preferences(s,p):
     if 'preferenceSeq' not in p:return
     for k in set(p['profile'])|set(p['preferenceKeys']):
-        check(s.get('revoked',{}).get(k,0)<=p['preferenceSeq'],'已撤销偏好，须重审')
+        check(s.get('revoked',{}).get(k,0)<=p['preferenceSeq'],'Preference revoked, Review again')
     for k,x in p['preferenceKeys'].items():
-        check(s['prefs'].get(k,{}).get('text')==x,'项目偏好已变化，重新对齐')
+        check(s['prefs'].get(k,{}).get('text')==x,'Project preference changed, Realign')
     for k in set(p['learned'])|set(p['profile']):
-        check(k not in s['prefs'] or s['prefs'][k]['rev'] not in (None,s['rev']),'明确偏好变更，重新对齐')
+        check(k not in s['prefs'] or s['prefs'][k]['rev'] not in (None,s['rev']),'Explicit preference change, Realign')
     import experience
-    check(not any(x['negative'] and x['key'] in p['profile'] for x in experience.review(s).values()),'个人偏好已收到负反馈')
+    check(not any(x['negative'] and x['key'] in p['profile'] for x in experience.review(s).values()),'Negative feedback on personal preference')
 
 def replay(s):
     """Re-run current classification against each recorded plan, no counterfactual savings."""
@@ -208,16 +208,16 @@ def replay(s):
             group['rework']+=int(len(attempts)>1 or bool(work['repairs']))
     report=[]
     for key,g in sorted(groups.items()):
-        advice='样本不足'
+        advice='Insufficient samples'
         if g['tasks']>=3 and g['complete']==g['tasks']:
-            advice='重审任务拆分或升级' if g['rework']*3>=g['tasks'] or g['failed'] else '保留并观察'
+            advice='Revisit breakdown or escalate' if g['rework']*3>=g['tasks'] or g['failed'] else 'Keep and monitor'
         report.append(dict(mode=key[0],module=key[1],model=key[2],advice=advice,**g))
     return dict(policy='rc18',project=s['project'],seq=s['seq'],samples=report,advisory=True)
 
 def batch(c,s,p):
     """Optional pre-signing optimisation. Fail closed on any uncertain sharing boundary."""
     from core import local,dump
-    if p.get('transport')=='readonly' or p.get('allowBatch') is not True or 'oneCall' in p or len(p['tasks'])!=2 or p['risk']!='普通':return p
+    if p.get('transport')=='readonly' or p.get('allowBatch') is not True or 'oneCall' in p or len(p['tasks'])!=2 or p['risk']!='Ordinary':return p
     if p.get('human') or p.get('delivery','inline')!='inline' or any(p.get(k) for k in
         ('profile','useSignals','facts','design','links','migration','breaking','lifecycle')):return p
     if any(r.get('plan',{}).get('learned') for r in s['rounds']):return p
@@ -237,14 +237,14 @@ def batch(c,s,p):
 def hold(c,changed,h):
     snapshot=c.read()
     result=redirect(c,snapshot,changed)
-    check(result['plan']==h,'目标轮次已变化')
-    with c.tx('变更暂停') as s:
-        check(s['seq']==snapshot['seq'] and s['rounds'][-1]['hash']==h,'状态变化，请重新核对')
+    check(result['plan']==h,'Target round changed')
+    with c.tx('Change paused') as s:
+        check(s['seq']==snapshot['seq'] and s['rounds'][-1]['hash']==h,'State changed, Recheck')
         r=s['rounds'][-1]
-        check(r['state'] in ('已批准','待确认','待体验'),'当前状态不可暂停')
-        r['state']='已请求暂停' if any(a['rev']==s['rev'] and a['state']=='执行中' for a in s['attempts'].values()) else '已暂停'
+        check(r['state'] in ('Approved','Awaiting confirmation','Awaiting user evaluation'),'Cannot pause in current state')
+        r['state']='Pause requested' if any(a['rev']==s['rev'] and a['state']=='Running' for a in s['attempts'].values()) else 'Paused'
         s['_detail']=dict(plan=h,affected=result['pause'],recheck=result['recheck'])
-        return dict(result,state=r['state'],next='核实在途回执并重新确认修订计划',advisory=False)
+        return dict(result,state=r['state'],next='Verify pending receipts and reconfirm revision',advisory=False)
 
 def layout(sample):
     w=sample['width']

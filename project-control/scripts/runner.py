@@ -24,7 +24,7 @@ def reverse_events(stream,chunk=65536):
         end-=size
         stream.seek(end)
         block=stream.read(size)
-        check(len(block)==size,'原生记录已变化，请重查')
+        check(len(block)==size,'Native record changed, Check again')
         parts=(block+tail).split(b'\n')
         tail=parts[0]
         for line in reversed(parts[1:]):
@@ -40,7 +40,7 @@ def counters(stream):
         if context is None and j.get('type')=='turn_context':context=v
         if usage is None and v.get('type')=='token_count' and v.get('info'):
             usage=v['info'].get('total_token_usage')
-            check(isinstance(usage,dict),'原生总量缺失')
+            check(isinstance(usage,dict),'Native total missing')
         if context is not None and usage is not None:break
     context=context or {}
     return context.get('model'),context.get('sandbox_policy',{}).get('type'),usage
@@ -57,4 +57,4 @@ def execute(project,key,h,epoch):
     snapshot=project.read()
     if key and snapshot['rounds'][-1]['plan']['tasks'][key]['model']=='local':
         return __import__('lifecycle').execute(project,key,h,epoch)
-    raise ValueError('RC41 禁止启动隔离 CLI，请使用已批准的原生路径')
+    raise ValueError('RC41 Isolated launch forbidden CLI, Use approved native path')

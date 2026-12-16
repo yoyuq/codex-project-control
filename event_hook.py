@@ -21,6 +21,6 @@ if __name__=='__main__':
         if len(sys.argv)!=2 or not Path(sys.argv[1]).is_absolute():sys.exit(2)
         handle(Path(sys.argv[1]).resolve(strict=True),sys.stdin.buffer)
     except Exception:
-        print('视图未刷新，请用 sync 核实。',file=sys.stderr)
+        print('View out of date, Use sync to verify. ',file=sys.stderr)
         sys.exit(1)
 

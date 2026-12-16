@@ -5,39 +5,39 @@ ARMS=('native','github','rc')
 PROJECTS={'web','game','algorithm'}
 def game_review(row):
     issues=[]
-    for key,title in [('visual','画面与细节'),('controls','操作手感')]:
+    for key,title in [('visual','Visual quality and detail'),('controls','Control feel')]:
         item=row.get('review',{}).get(key,{})
         if item.get('status')=='rejected':
-            issues.append(title+'未通过')
+            issues.append(title+'Failed')
         elif item.get('status')!='accepted' or not str(item.get('ref') or '').strip():
-            issues.append(title+'待确认')
+            issues.append(title+'Awaiting confirmation')
     return issues
 
 def compare(report):
-    check(set(report)==set(ARMS),'缺少对照组')
+    check(set(report)==set(ARMS),'Missing control group')
     seen=set()
     expected={}
     results={}
     for arm in ARMS:
         group=report[arm]
-        check(set(group)==PROJECTS,'项目不齐')
+        check(set(group)==PROJECTS,'Incomplete project set')
         rows=[]
         stats={}
         for name,entry in group.items():
             inputs=entry['frozen']
-            check(re.fullmatch('[a-f0-9]{64}',inputs) and expected.setdefault(name,inputs)==inputs,'用例基线不一致')
-            check(entry['reconciled'] is True,'未完成对账')
+            check(re.fullmatch('[a-f0-9]{64}',inputs) and expected.setdefault(name,inputs)==inputs,'Case baselines differ')
+            check(entry['reconciled'] is True,'Reconciliation pending')
             session=entry['sessions']
             ledger=learning.audit(session)
             for r in session:
-                check(r['sid'] not in seen and r['total']>0 and r.get('model') and r['model']!='未知','重复会话或计量缺失')
+                check(r['sid'] not in seen and r['total']>0 and r.get('model') and r['model']!='Unknown','Duplicate session or missing usage')
                 seen.add(r['sid'])
                 rows.append(r)
             gates={'tests','requirements','safe','trace'}
             if name=='game':gates.add('human')
             if name=='web':gates.update(('change','inherit','handoff'))
             if name=='algorithm':gates.add('performance')
-            check(gates<=entry['gates'].keys() and all(type(x) is bool for x in entry['gates'].values()),'验收证据缺失')
+            check(gates<=entry['gates'].keys() and all(type(x) is bool for x in entry['gates'].values()),'Acceptance evidence missing')
             passed=all(entry['gates'].values())
             if name=='game' and ('review' in entry or report['rc']['game'].get('build')=='2.0.0-rc.2'):
                 passed=passed and not game_review(entry)
@@ -47,9 +47,9 @@ def compare(report):
         total=learning.audit(rows)
         results[arm]=dict(cost=total,projects=stats,passed=all(r['passed'] for r in stats.values()))
     rc=results['rc']['cost']
-    check(rc.get('管理',0)>0 and rc.get('工程',0)>0,'RC 需同时登记总控和执行')
+    check(rc.get('Management',0)>0 and rc.get('Engineering',0)>0,'RC Register lead and worker together')
     valid=all(x['passed'] for x in results.values())
     delta={k:round(100*(1-rc['total']/results[k]['cost']['total']),2) for k in ARMS[:2]} if valid else None
     return dict(arms=results,qualityComparable=valid,rcSavingsPercent=delta,
-        targetsMet=valid and rc['管理']*5<=rc['total'] and rc['total']*10<=7*results['github']['cost']['total'])
+        targetsMet=valid and rc['Management']*5<=rc['total'] and rc['total']*10<=7*results['github']['cost']['total'])
 

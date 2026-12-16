@@ -9,7 +9,7 @@ from core import *
 import ledger
 
 def main():
-    parser=argparse.ArgumentParser(description='项目总控 '+VERSION+'')
+    parser=argparse.ArgumentParser(description='Project Control '+VERSION+'')
     parser.add_argument('--root',type=Path,default=Path.cwd())
     subs=parser.add_subparsers(dest='op',required=True)
     for name,fields in {'packet':'file','light':'file','native-open':'file','native-close':'file','native-recent':'','worklog':'ticket epoch phase text','digest':'module','drive':'digest epoch','authorize-drive':'digest epoch signature','signal':'','capacity':'file','sync':'','issue':'task digest epoch','receive':'ticket sid','here':'title owner file mode','pulse':'epoch','hold-change':'digest files','policy-replay':'','redirect-impact':'files','assess':'file','recall':'file','classify':'file','focus':'files','resume':'','prepare':'file','rate':'file','suggest-profile':'','peer-request':'file','peer':'file signature','estimate':'file','scope':'files','suite':'file','preflight':'file','meter-full':'epoch','receipts':'','next':'','snapshot':'source','inherit':'source digest','incident':'file','cost-links':'','critique':'file','review':'file','launch':'title controller model owner file','objective':'','exam':'key file','redirect-request':'file','redirect':'file signature','meter-open':'epoch','meter-close':'epoch','release-check':'file','economics':'file','compare':'file','doctor':'','merge-draft':'file keys','observe':'key module text source','learn':'','replay':'file','git-patch':'','guide':'key','inspect':'','trace':'query','init':'title controller model owner','request':'action','transfer-request':'controller model',
@@ -125,7 +125,7 @@ def main():
     elif op=='adopt':c.adopt(a.ticket,a.digest,a.epoch)
     elif op=='recover':
         from versions import recover
-        check(a.mode in ('complete','abort'),'恢复方式须为 complete 或 abort')
+        check(a.mode in ('complete','abort'),'Recovery mode must be complete or abort')
         result=recover(c,a.digest,a.epoch,a.mode=='abort')
     elif op in ('meter-open','meter-close','meter-full'):
         import host
@@ -186,7 +186,7 @@ def main():
         output=verify_batch(c,a.digest,a.epoch)
         __import__('native_bridge').refresh(c)
         print(dump(output))
-        if output['state'] not in ('已验收','待体验'):sys.exit(3)
+        if output['state'] not in ('Accepted','Awaiting user evaluation'):sys.exit(3)
         return
     elif op=='revision':
         draft=prepare_revision(c,json.loads(Path(a.file).read_text(encoding='utf-8-sig')))
@@ -212,7 +212,7 @@ def main():
     elif op=='run':
         result=execute(c,a.task,a.digest,a.epoch)
         a0=c.read()['attempts'][result]
-        if a0['state']!='待复验':print(dump({k:a0.get(k) for k in ('state','feedback','reason')}))
+        if a0['state']!='Awaiting verification':print(dump({k:a0.get(k) for k in ('state','feedback','reason')}))
     elif op=='verify':result=c.verify(a.ticket,a.epoch)
     elif op=='finish':result=c.finish(a.digest,expected_epoch=a.epoch)
     elif op=='experience':result=c.finish(a.digest,a.ref,a.epoch)
@@ -230,20 +230,20 @@ def main():
     elif op=='audit':
         rows=json.loads(Path(a.file).read_text(encoding='utf-8-sig'))
         book={}
-        for e in rows:record(book,e['session'],e['seq'],e['usage'],e.get('category','工程'))
+        for e in rows:record(book,e['session'],e['seq'],e['usage'],e.get('category','Engineering'))
         print(dump(summarize(book)));return
     __import__('native_bridge').refresh(c)
     snapshot=summary(c)
-    if op in ('plan','approve','fact','pref','view','init','verify','run') and not any(snapshot[k] for k in ('issues','missing','expiredCount')) and '待核实' not in snapshot['state']:
+    if op in ('plan','approve','fact','pref','view','init','verify','run') and not any(snapshot[k] for k in ('issues','missing','expiredCount')) and 'Unverified' not in snapshot['state']:
         fields=['cursor','epoch','round','state','known','version','delivery']
         if op=='plan':fields+=['hash']
         snapshot={k:snapshot[k] for k in fields}
     print(dump(dict(result=result,summary=snapshot)))
     if op=='handoff' and not result['passed']:sys.exit(3)
-    if op=='wave' and any('blocked' in x or c.read()['attempts'][x['ticket']]['state']!='待复验' for x in result):sys.exit(3)
-    if op=='run' and c.read()['attempts'][result]['state']!='待复验' or op=='verify' and result!='复验通过':sys.exit(3)
+    if op=='wave' and any('blocked' in x or c.read()['attempts'][x['ticket']]['state']!='Awaiting verification' for x in result):sys.exit(3)
+    if op=='run' and c.read()['attempts'][result]['state']!='Awaiting verification' or op=='verify' and result!='Verification passed':sys.exit(3)
 
 if __name__=='__main__':
     try:main()
     except (ValueError,OSError,KeyError,TypeError,IndexError,sqlite3.Error,subprocess.SubprocessError) as e:
-        print('未执行或需核对 · '+str(e),file=sys.stderr);sys.exit(2)
+        print('Not run or needs review · '+str(e),file=sys.stderr);sys.exit(2)

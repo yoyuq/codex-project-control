@@ -21,14 +21,14 @@ def session(c,s,t):
 def bind(c,s,p):
     for t in p['tasks'].values():
         if 'localEdits' in t:
-            check(p['risk']=='普通' and not p.get('oneCall') and not t.get('critical') and not t['deps'] and not t.get('rewrite') and not t.get('role')=='visual','脚本操作仅限独立普通修改')
-            check(t.get('outputMode')=='patch' and t['model']=='local' and not t.get('excerpts') and not t.get('routing'),'只接受已列明的本地补丁')
-            check(len(t['writes'])==1 and set(t['localEdits'])==set(t['writes']),'编辑边界错误')
+            check(p['risk']=='Ordinary' and not p.get('oneCall') and not t.get('critical') and not t['deps'] and not t.get('rewrite') and not t.get('role')=='visual','Scripts limited to independent ordinary edits')
+            check(t.get('outputMode')=='patch' and t['model']=='local' and not t.get('excerpts') and not t.get('routing'),'Only listed local patches accepted')
+            check(len(t['writes'])==1 and set(t['localEdits'])==set(t['writes']),'Invalid edit scope')
             for f,edits in t['localEdits'].items():
-                check(len(edits)<=8 and len(dump(edits))<=1200,'请拆分本地修改')
+                check(len(edits)<=8 and len(dump(edits))<=1200,'Split local edits')
                 text=local(c.root,f).read_bytes().decode('utf8')
-                check(lean.apply_edits(text,edits)!=text,'无实际变化')
-        else:check(t['model']!='local','本地动作无补丁')
+                check(lean.apply_edits(text,edits)!=text,'No actual changes')
+        else:check(t['model']!='local','Local action missing patch')
     return {k:session(c,s,t) for k,t in p['tasks'].items()}
 
 def execute(c,key,h,epoch):
@@ -36,15 +36,15 @@ def execute(c,key,h,epoch):
     r=s['rounds'][-1]
     c.guard(s,r)
     t=r['plan']['tasks'][key]
-    check(t['model']=='local' and r['plan']['sessions'][key]['mode']=='local','未授权本地执行')
+    check(t['model']=='local' and r['plan']['sessions'][key]['mode']=='local','Local execution not authorized')
     tid,d,card=c.claim(key,h,epoch)
     try:
         lean.materialize(r['plan'],[(tid,d,card)],t['localEdits'])
     except (OSError,ValueError,KeyError,TypeError) as exc:
         c.returned(tid,'local-'+tid,None,'local','FAILED',str(exc),local_only=True)
         raise
-    with c.tx('本地回执') as state:
-        c._returned(state,tid,'local-'+tid,None,'local','ACCEPT','确定性补丁',True)
+    with c.tx('Local receipt') as state:
+        c._returned(state,tid,'local-'+tid,None,'local','ACCEPT','Deterministic patch',True)
         state['attempts'][tid].update(deterministic=True,receipt=dict(executor='local',modelCalls=0,patchHash=sha(dump(t['localEdits']).encode())))
     return tid
 

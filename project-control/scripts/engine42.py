@@ -176,14 +176,14 @@ class Engine:
     def render(self):
         with self.tx() as s:
             events=[json.loads(r[0]) for r in self.con.execute('SELECT data FROM events ORDER BY seq')]
-            active=s['active'];lines=['# '+self.spec['title'],'','版本 '+s['base']['head']+' · 任期 '+str(s['epoch'])+' · 已验收 '+str(len(s['done']))+'/'+str(len(self.spec['tasks'])),'']
+            active=s['active'];lines=['# '+self.spec['title'],'','Version '+s['base']['head']+' · Term '+str(s['epoch'])+' · Accepted '+str(len(s['done']))+'/'+str(len(self.spec['tasks'])),'']
             for k,t in self.spec['tasks'].items():
                 current=active and active['card']['id']==k
                 rec=s['done'].get(k,{})
                 who=active['card']['owner'] if current else rec.get('owner','—')
-                label='已验收' if rec else active['status'] if current else '待执行' if set(t['deps'])<=set(s['done']) else '等待前置任务'
-                lines+=['### '+k+' / '+t['module']+' · '+label+' · '+who,t['goal'],'依赖 '+', '.join(t['deps'])+'  |  文件 '+', '.join(t['writes']),rec.get('note',''),'']
-            lines+=['## 事件记录']+[f"{x['seq']}  {x['at']}  {x['event']}  {x.get('id','')}  {x.get('owner','')}" for x in events]
+                label='Accepted' if rec else active['status'] if current else 'Pending' if set(t['deps'])<=set(s['done']) else 'Waiting for prerequisites'
+                lines+=['### '+k+' / '+t['module']+' · '+label+' · '+who,t['goal'],'Dependencies '+', '.join(t['deps'])+'  |  Files '+', '.join(t['writes']),rec.get('note',''),'']
+            lines+=['## Event log']+[f"{x['seq']}  {x['at']}  {x['event']}  {x.get('id','')}  {x.get('owner','')}" for x in events]
             text='\n'.join(lines)
             persist(self.dir/'progress.md',text)
             persist(self.dir/'progress.html','<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><style>body{margin:4vw auto;padding:0 5vw;max-width:1000px;background:#f6f5ef;color:#17463e}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.8 system-ui}</style><pre>'+html.escape(text)+'</pre>')
@@ -191,7 +191,7 @@ class Engine:
     def brief(self):
         with self.tx() as s:
             rows=[json.loads(r[0]) for r in self.con.execute('SELECT data FROM events ORDER BY seq')]
-        notes=[dict(ticket=x['ticket'],module=self.spec['tasks'][x['id']]['module'],note=('未通过 ' if x['event']=='failed' else '')+x['note']) for x in rows if 'note' in x]
+        notes=[dict(ticket=x['ticket'],module=self.spec['tasks'][x['id']]['module'],note=('Failed ' if x['event']=='failed' else '')+x['note']) for x in rows if 'note' in x]
         v=pack36.pack(notes,{'rules':self.spec['invariants']},cache=self.dir/'summary.cache',enabled=self.spec.get('localModel',False))
         v['status']=self.status()
         persist(self.dir/'brief.json',dump(v));return v

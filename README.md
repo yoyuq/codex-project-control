@@ -1,116 +1,116 @@
 # Codex Project Control
 
-**RC54 · 2.0.0-rc.54 候选版**　|　Python 3.12 · Git · SQLite
+**RC54 · 2.0.0-rc.54** | Python 3.12 · Git · SQLite
 
-给长期维护的 Codex 项目加一层本地管理。你和一个总控会话确认目标、范围和验收标准，执行者在独立会话里读代码、做实现。Python 协调器负责发任务、等回执、运行测试和保存交接记录。
+A local coordination layer for long-running Codex projects. Agree on scope and acceptance criteria with one project lead. Workers inspect the code and implement changes in independent sessions. A Python coordinator issues task cards, collects receipts, runs tests and keeps a record for the next maintainer.
 
-[快速开始](#快速开始) · [项目架构](#项目架构) · [六轮工程对照](#六轮工程对照) · [操作指南](RC54使用指南.md) · [计划样例](plan54.example.json)
+[Quick start](#quick-start) · [Architecture](#architecture) · [Six-round Django benchmark](#six-round-django-benchmark) · [Operator guide](GUIDE-RC54.md) · [Example plan](plan54.example.json)
 
-> **一次 Django 六轮维护实测**中，项目会话总量从 1,317,730 降至 577,288 Token，减少 **56.19%**。两组均首次通过全部六轮验收。RC54 的总控占比为 **23.84%**，仍高于 20% 目标。结果仅代表本次对照。
+> In one six-round Django maintenance trial, project sessions used **56.19% fewer tokens** with RC54, down from 1,317,730 to 577,288. Both groups passed all six rounds on the first attempt. The project leads still accounted for **23.84%** of RC54 usage, above the 20% target.
 
-## 适合解决什么问题
+## When to use it
 
-如果一次对话就能改完一个文件，直接用 Codex 通常更简单。这个工作流适合多轮交付、有明确模块边界、需要换人接手或追查变更原因的项目。
+For a single file you can finish in one conversation, native Codex is usually simpler. RC54 is designed for work that spans multiple rounds, crosses module boundaries or changes hands.
 
-| 项目中的问题 | RC54 怎么处理 | 可以查什么 |
+| Project problem | How RC54 handles it | What you can inspect |
 |---|---|---|
-| 总控反复转述需求、等测试、催进度 | 一次批准多轮计划，本地进程等齐各通道回执，再运行联合验收 | 每轮状态、测试日志、重试记录 |
-| 执行者重复读取整段对话和源码 | 任务卡带目标、允许改写的文件、验收要求和定位片段。同一执行者只补充变化，换任后重建上下文 | 任务票据、当前生效规则 |
-| 两个执行者覆盖同一文件 | 派单前检查写入范围，汇合时复核提交后的文件哈希。写入重叠须拆轮 | 改动文件、范围异常和凭证 |
-| 改动公共接口后遗漏下游 | 将显式依赖和已登记 Python 文件的静态导入合并，检查回归范围声明 | 模块依赖、受影响模块、对应测试 |
-| 换总控后忘记旧约定 | 保存决策理由、替代关系、负责人任期和缺陷状态，交接时核对版本与凭证 | 历任维护者、有效决策、事件链 |
+| The lead keeps repeating instructions and checking progress | Approve several rounds together. A local process waits for all lanes and runs joint acceptance checks. | Round status, test logs and retries |
+| Workers repeatedly load conversation history and source files | A card includes the goal, writable paths, checks and relevant excerpts. Returning workers receive changes. New workers get fresh context. | Task tickets and active rules |
+| Workers overwrite one another's edits | Check for overlapping write scopes before dispatch and verify file hashes at the end of the round. Split overlapping writes across rounds. | Changed paths, scope violations and receipts |
+| An interface change breaks downstream modules | Combine declared dependencies with static imports from registered Python files and check declared regression coverage. | Dependencies, affected modules and tests |
+| A new lead loses track of past agreements | Keep decision rationale, superseded decisions, ownership history and defect status. Verify versions and receipts at handoff. | Previous maintainers, active decisions and event history |
 
-## 项目架构
+## Architecture
 
 ```mermaid
 flowchart TD
-    U["用户"] <-->|需求、计划与例外| L["项目总控"]
-    L -->|批准的计划| D["本地协调器 · flow54.py"]
-    L -->|通过 Codex 宿主创建或续接| W["独立执行会话 · 1 至 2 个通道"]
-    D -->|任务卡、必要源码与规则变化| W
-    W -->|限定范围内的代码修改| G["独立 Git 工程副本"]
-    W -->|票据与简短回执| D
-    D -->|所有通道提交后| V["文件范围核对与 accept.py"]
+    U["User"] <-->|Requirements, plans and exceptions| L["Project lead"]
+    L -->|Approved plan| D["Local coordinator · flow54.py"]
+    L -->|Create or resume via Codex host| W["Independent worker sessions · 1 or 2 lanes"]
+    D -->|Task cards, excerpts and rule changes| W
+    W -->|Scoped edits| G["Dedicated Git checkout"]
+    W -->|Tickets and short receipts| D
+    D -->|All lanes submitted| V["Scope checks and accept.py"]
     G --> V
-    V -->|通过或授权内重试| D
-    V -->|超限或异常，由宿主上报| L
-    D --> E[("SQLite 事件与验收凭证")]
-    E --> P["本地看板、模块档案与交接记录"]
-    E -.-> Q["可选本地 GGUF 模型"]
-    Q -.->|辅助归类| P
+    V -->|Pass or authorized retry| D
+    V -->|Host escalates exceptions| L
+    D --> E[("SQLite events and acceptance records")]
+    E --> P["Local dashboard, module records and handoffs"]
+    E -.-> Q["Optional local GGUF model"]
+    Q -.->|Log classification| P
     P --> L
 ```
 
-**职责边界**　Codex 宿主创建会话并选择模型。协调器按已批准的计划决定单通道、双通道、复用或切段。可选小模型只辅助整理短日志，验收由工程测试和版本检查决定。没有本地模型也能运行规则流程。
+The Codex host creates sessions and selects models. The coordinator uses the approved plan to choose one or two lanes and decide when to reuse or replace a session. An optional local model helps classify short log entries. Engineering tests and version checks determine acceptance. The rules also work without a local model.
 
-### 一轮任务怎样完成
+### How a round works
 
-1. **对齐。** 总控和负责人明确目标、不可破坏的行为、每个通道允许修改的文件与测试。迁移、破坏兼容或未确认的计划转入审查。
-2. **分工。** `route` 检查通道和写入冲突。默认最多连续复用三轮。职责变化、高复杂度标记或显式交接会提前切段。
-3. **执行。** 每个执行者首次用 `exchange` 取卡，完成后用同一操作提交票据和简报并等待下一卡。执行者可按需查阅更多工程代码。
-4. **验收。** 本地进程等齐回执，核对工程变更并运行项目自己的 `accept.py`。通过后发下一轮任务，失败则按计划限制修复。超出授权时停止。
-5. **接管。** 在轮次边界核对版本、更新任期，换任后使用新票据。未纳入计划的需求变更需要重新审阅。
+1. **Align.** The lead and owner agree on goals, behavior to preserve, writable files per lane and tests. Migrations, breaking changes and unconfirmed plans require review.
+2. **Route.** `route` checks lanes and write conflicts. By default a worker can stay for up to three consecutive rounds. A change of responsibility, high complexity or an explicit handoff can end that period earlier.
+3. **Implement.** A worker calls `exchange` to collect the first card. Subsequent calls submit a ticket and short report and wait for the next card. Workers can inspect more source code as needed.
+4. **Verify.** Once every lane reports, the coordinator checks the changes and runs the project's `accept.py`. Success releases the next round. Failures trigger only the repairs authorized by the plan.
+5. **Hand over.** At a round boundary, verify versions, update ownership and issue fresh tickets. Review any requirement changes outside the plan.
 
-## 六轮工程对照
+## Six-round Django benchmark
 
-在 **Django 5.2.9** 上继承前两版已验收的分页功能，两组从同一工程快照开始，各自在同一副本连续开发六轮，中间不重置。第 4 轮更换总控和全部执行者，并按预定变更加入环绕翻页。
+Both groups started from the same **Django 5.2.9** snapshot with previously accepted pagination work from two earlier versions. Each group worked in its own checkout for six rounds without resetting it. At round four, all leads and workers changed and the planned requirement for wraparound pagination took effect.
 
-- **原生组**由总控逐轮读取任务、分工、续接执行者和触发测试。
-- **RC54 组**由本地进程连续调度，执行者合并提交和取卡，按变化加载必要上下文。
-- 每组使用两任总控、四个执行会话，每名执行者连续参与三轮。共 12 个项目会话，均使用 `gpt-6.3-astra`，新会话不继承父对话。两组共享相同任务、写入范围和验收程序。
+- **Native Codex** had the lead read each round, assign work, resume workers and trigger tests.
+- **RC54** used local scheduling. Workers returned results and picked up new tasks in one operation, loading context as it changed.
+- Each group used two successive leads and four worker sessions. Each worker participated in three rounds. All 12 project sessions used `gpt-6.3-astra` without inheriting parent conversations. Both groups had the same tasks, write scopes and acceptance program.
 
-### 效率指标
+### Efficiency
 
-| 指标 | 原生多代理 | RC54 | 变化 |
+| Metric | Native multi-agent | RC54 | Change |
 |---|---:|---:|---:|
-| 两任总控 Token | 589,535 | 137,648 | −76.65% |
-| 四名执行者 Token | 728,195 | 439,640 | −39.63% |
-| **项目会话合计 Token** | **1,317,730** | **577,288** | **−56.19%** |
-| 其中缓存输入 | 1,268,805 | 550,981 | 已含在总量中 |
-| 未缓存输入加输出 | 48,925 | 26,307 | −46.23% |
-| 原生用量事件数 | 77 | 36 | −53.25% |
-| 总控占项目用量 | 44.74% | 23.84% | −20.90 个百分点 |
+| Lead tokens, two leads | 589,535 | 137,648 | −76.65% |
+| Worker tokens, four workers | 728,195 | 439,640 | −39.63% |
+| **All project tokens** | **1,317,730** | **577,288** | **−56.19%** |
+| Cached input tokens | 1,268,805 | 550,981 | Included above |
+| Uncached input plus output | 48,925 | 26,307 | −46.23% |
+| Native usage events | 77 | 36 | −53.25% |
+| Lead share of project tokens | 44.74% | 23.84% | −20.90 percentage points |
 
-两组相差 **740,442 Token**，其中总控减少 451,887，执行者减少 288,555。分别核算两类会话，可以检查管理成本是否转移给执行者。
+Of the **740,442 tokens saved**, 451,887 came from the leads and 288,555 from workers. Measuring each role separately helps detect whether management overhead has shifted to workers.
 
 <details>
-<summary>计量口径与限制</summary>
+<summary>Accounting and limitations</summary>
 
-- 每个会话按原生累计输入和输出计量，按父子关系及会话 ID 去重。缓存是输入的一部分，推理用量不重复相加。总控占比为两任总控总量除以本组全部项目会话总量。
-- 两组项目合计 1,895,018 Token。共同研发与监控会话在验证窗口内另有 1,267,173 Token，合计 **3,162,191**。共同开销没有重复分摊到任一组。未计入此前研发、之后整理报告和本机 GGUF 推理。
-- 本次先运行原生组，再运行 RC54 组。仅一次配对实验，提示方式、缓存和模型随机性都会影响结果。Token 变化不等于订阅额度、费用或交付时间的变化。
-- 这是已给定计划的工程执行对照。仓库未附完整试验副本和私人会话记录，本地自检不能复现上述节省率。
+- Totals use cumulative native input and output per session, deduplicated by session ID and parent relationship. Cached input counts once. Reasoning tokens are not added again. Lead share divides both leads' usage by all project usage in that group.
+- The two groups used 1,895,018 tokens combined. Shared development and monitoring used another 1,267,173 during the measurement window, bringing the overall total to **3,162,191**. Shared costs were counted once, outside both groups. Earlier development, later reporting and local GGUF inference were excluded.
+- Native ran first, followed by RC54. This was one paired trial. Prompting, cache behavior and model variability can affect the result. Token savings do not directly predict subscription usage, cost or elapsed time.
+- The trial measured execution against an existing plan. The full trial checkouts and private session logs are excluded from this repository. Local self-checks cannot reproduce the reported savings.
 
 </details>
 
-### 工程能力与质量指标
+### Engineering quality and continuity
 
-| 轮次 | 交付与验证重点 | 原生测试数 | RC54 测试数 | 各组跳过 |
+| Round | Delivery and verification | Native tests | RC54 tests | Skips per group |
 |---|---|---:|---:|---:|
-| 1 | 相邻页查询、当前页标记 | 555 | 555 | 15 |
-| 2 | 距离校验、模板标签 | 555 | 555 | 15 |
-| 3 | 首期测试、文档和扩展回归 | 879 | 878 | 34 |
-| 4 | 全员换任、支持环绕翻页 | 563 | 562 | 15 |
-| 5 | 通用列表视图和管理后台接入 | 563 | 562 | 15 |
-| 6 | 补充回归、文档和最终验收 | 890 | 887 | 34 |
+| 1 | Adjacent page lookup and current-page marker | 555 | 555 | 15 |
+| 2 | Distance validation and template tags | 555 | 555 | 15 |
+| 3 | Initial tests, documentation and broader regression coverage | 879 | 878 | 34 |
+| 4 | Full handoff and wraparound pagination | 563 | 562 | 15 |
+| 5 | Generic list views and admin integration | 563 | 562 | 15 |
+| 6 | Additional regressions, documentation and final acceptance | 890 | 887 | 34 |
 
-测试数包含跳过项。第 3、6 轮各增加 316 项已有回归测试。各轮重复运行的测试不累计为独立覆盖。
+Counts include skips. Rounds 3 and 6 each added 316 existing regression tests. Repeated runs across rounds do not represent additional unique coverage.
 
-| 验收维度 | 结果 |
+| Acceptance criterion | Result |
 |---|---|
-| 连续交付 | 两组均 6/6 轮首次通过，最终独立合约各 17/17 通过 |
-| 双向交叉测试 | 原生组通过 RC54 新增的 16 项，RC54 通过原生组新增的 19 项 |
-| 工程范围 | 两组均改动 6 个指定路径，未改原测试，无越界文件变更 |
-| 接管与追溯 | RC54 记录 2 任总控、12 份工作回执、6 份联合验收凭证、33 条事件 |
-| 工作流自身回归 | RC54 新增 14 项检查通过，原开发环境 339 项历史回归通过 |
+| Continuous delivery | Both groups passed 6/6 rounds on the first attempt and 17/17 independent final contract checks |
+| Cross-testing | Native passed all 16 tests added by RC54. RC54 passed all 19 added by native. |
+| Scope | Both changed six designated paths, preserved original tests and made no out-of-scope file changes |
+| Handoff and traceability | RC54 recorded 2 lead tenures, 12 work receipts, 6 joint acceptance records and 33 events |
+| Workflow regression testing | 14 new RC54 checks and 339 historical checks passed in the original development environment |
 
-首次交叉运行时，独立测试环境缺少 Django 模板后端，有两项报错。补齐环境后重新双向运行，双方全部通过，工程代码和冻结验收脚本未改动。
+Two cross-tests initially errored because the independent environment lacked a Django template backend. After configuring the backend, both directions passed without changes to the project code or frozen acceptance scripts.
 
-**尚未验证的范围**包括跨月维护、未预告的大规模改向、异构模型自动切换、同文件多写者合并及完整 Django 测试矩阵。本次验证覆盖一个跨模块维护场景。管理占比目标仍为 ≤20%。
+**Still unverified** are multi-month maintenance, unexpected large changes of direction, automatic switching between different models, concurrent edits to one file and the full Django test matrix. This trial covered one cross-module maintenance scenario. The lead share target remains at or below 20%.
 
-## 快速开始
+## Quick start
 
-需要 Python 3.12、Git 和支持硬链接的本地文件系统。以下检查在仓库根目录运行，不需要登录模型服务。
+Use Python 3.12, Git and a local filesystem that supports hard links. The following checks run from the repository root without a model service login.
 
 ```sh
 git clone https://github.com/yoyuq/codex-project-control.git
@@ -119,12 +119,12 @@ python -B project-control/scripts/flow.py doctor
 python -B checks54.py
 ```
 
-### 接入自己的工程
+### Connect your project
 
-1. 准备一个干净的独立 Git 工程副本，在仓库外另建专用状态目录。
-2. 对照 [计划样例](plan54.example.json) 编写 `plan.json`，替换工程绝对路径、基线提交、模块、任务、依赖和测试范围。样例对应 Django，不能直接套用到其他工程。
-3. 在状态目录提供经审阅的 `accept.py`。它接收工程绝对路径与从 1 开始的轮次，成功返回 0。核对整轮计划后再将 `confirmed` 设为 `true`。
-4. 在仓库根目录按下例启动本地协调器。把状态路径替换为实际目录。
+1. Prepare a clean, dedicated Git checkout. Create a separate state directory outside the checkout.
+2. Adapt the [example plan](plan54.example.json) to create `plan.json` in the state directory. Replace the absolute project path, baseline commit, modules, tasks, dependencies and test coverage. The example is specific to Django.
+3. Provide a reviewed `accept.py` in the state directory. It receives the absolute project path and one-based round number and must exit with code 0 on success. Set `confirmed` to `true` only after reviewing the entire plan.
+4. Start the coordinator from this repository's root. Replace the state path below with your own.
 
 ```powershell
 $engine = 'project-control/scripts/flow54.py'
@@ -134,21 +134,23 @@ python -B $engine $state route
 python -B $engine $state drive
 ```
 
-`start` 只在首次初始化时运行。`drive` 会等待执行者。根据 `route` 输出，由宿主为各通道创建独立原生会话，按 [RC54 操作指南](RC54使用指南.md) 执行 `exchange`、交接和最终 `verify`。
+Run `start` once to initialize. While `drive` waits for workers, use the host to create an independent native session for each lane shown by `route`. Follow the [RC54 operator guide](GUIDE-RC54.md) for `exchange`, handoff and final `verify`.
 
-> **运行前请注意**　`accept.py` 以当前用户权限执行。只使用已审阅的脚本和可信工程。文件范围检查不能阻止工程外写入，也不能证明共享目录中每处改动的实际作者。动态依赖需要人工补充，`covers` 声明不能替代实际断言。
+> **Trust boundary.** `accept.py` runs with your user permissions. Use trusted projects and reviewed scripts. Scope checks cannot prevent writes outside the project or prove who made each change in a shared directory. Add dynamic dependencies manually and verify that tests assert what their `covers` declarations promise.
 
-## 如何查看工程状态
+> **Existing projects.** Earlier builds may bind approvals to script hashes or localized state values. Keep the original checkout and state together for active rounds. Review a separate copy before adopting this English edition. Do not edit signed records in place.
 
-状态文件保存在指定的本地状态目录中。看板是最近一次渲染的快照，可用 `render` 刷新。
+## Inspect project status
 
-| 文件 | 用途 |
+State lives in your local state directory. Use `render` to refresh the dashboard snapshot.
+
+| File | What to look for |
 |---|---|
-| `progress.html`、`progress.md` | 按模块、负责人和事件查进度，查看每轮结果 |
-| `architecture.json` | 核对模块路径、依赖、历任维护者、决策和版本 |
-| `events.db` | 追溯任务票据、验收记录、换任和恢复事件 |
-| `brief.json` | 查看交接摘要，规则以当前任务卡及有效决策为准 |
+| `progress.html`, `progress.md` | Progress by module, owner and event, with results for each round |
+| `architecture.json` | Module paths, dependencies, previous maintainers, decisions and versions |
+| `events.db` | Task tickets, acceptance records, handoffs and recovery events |
+| `brief.json` | Handoff summary. The current card and active decisions govern execution. |
 
-[Skill 入口](project-control/SKILL.md) · [本地协调器源码](project-control/scripts/flow54.py) · [状态及验收引擎](project-control/scripts/long48.py) · [离线检查](checks54.py) · [参考资料许可](project-control/references/dev-workflow-2.17.3/LICENSE)
+[Skill entry point](project-control/SKILL.md) · [Coordinator](project-control/scripts/flow54.py) · [State and acceptance engine](project-control/scripts/long48.py) · [Offline checks](checks54.py) · [Reference license](project-control/references/dev-workflow-2.17.3/LICENSE)
 
-可选本地模型权重、机器专属配置和历史组合回归夹具未随仓库分发。
+Optional model weights, machine-specific configuration and historical integration fixtures are excluded.

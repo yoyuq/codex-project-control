@@ -3,8 +3,8 @@ def check(ok, msg):
     if not ok:
         raise ValueError(msg)
 
-def record(book, sid, seq, usage, category='工程', owner=''):
-    check(sid and type(seq) is int and seq >= 0 and category in ('管理','工程','复核'), '计量标识错误')
+def record(book, sid, seq, usage, category='Engineering', owner=''):
+    check(sid and type(seq) is int and seq >= 0 and category in ('Management','Engineering','Review'), 'Invalid usage ID')
     item=book.setdefault(sid,dict(events={},owner=owner,category=category))
     row=[usage.get(k) for k in ('input_tokens','output_tokens','cached_input_tokens')] if isinstance(usage,dict) else None
     valid=row and all(type(x) is int and x>=0 for x in row) and row[2]<=row[0]

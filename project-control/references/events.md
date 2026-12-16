@@ -1,34 +1,30 @@
-# 本地调度与人工决策
+# Local scheduling and human decisions
 
-一名用户可见总控负责需求对齐、拆分、架构判断和例外处理。普通已知任务由本机进程在签署范围内推进。无需守护进程、额外规划会话或模型轮询。
+One lead aligns requirements, decomposes work, reviews architecture and handles exceptions. Local scripts can advance known ordinary tasks within a signed scope without a daemon, another planning session or model polling.
 
-## 选择路径
+| Situation | Lead | Local behavior |
+| --- | --- | --- |
+| Question | Answer directly | No dispatch |
+| Deterministic edit | Confirm replacement and tests | Apply localEdits only at a unique match |
+| Independent task | Confirm model, paths, tests and budget | Legacy read-only workers claim and verify by dependency |
+| Change, risk or missing input | Pause and review | Preserve versions and evidence without escalation |
+| Migration, breaking change, native child or local tests | Use stepped review | Retain isolation and review |
 
-|场景|总控操作|本地程序|
-|---|---|---|
-|咨询|直接作答|不建派单|
-|确定性修改|确认精确替换及测试|localEdits 只在唯一匹配时生效|
-|独立工程任务|确认模型、读写范围、验收与预算|使用 readonly 执行者，按依赖逐批领取和复验|
-|改向、风险、缺信息|先暂停并核对冲突|保留版本与证据，不自动修复或升级模型|
-|迁移、破坏兼容、原生子代理或本机测试|使用逐步复核路径|保留原有隔离和复核流程|
+## Plan
 
-## 计划
-
-旧计划必须重新 prepare 与签署才能采用新路径。普通、可信、可自动验收的计划设置 trustedGate 为 true、retries 为 0、delivery 为 inline。加入以下字段即可要求只在本地应用已经列明的补丁，保留候选等待复核。
+Prepare and sign old plans again. For trusted ordinary automated checks use trustedGate=true, retries=0 and delivery=inline. To apply only listed local patches and hold for review:
 
 ~~~json
 {"drive":{"calls":0,"promote":false}}
 ~~~
 
-calls 必须等于非本地任务数，禁止自动重试。含模型时指定 transport 为 readonly，列明本轮 budget、项目 projectBudget 和每项启动预留 reserve。使用快速通道的模型调用只能由已签任务触发，禁止再调用规划模型。任何人工体验、集成测试或待签署环节都必须保留。只有明确指定 integration 为 workspace 且整轮已签署 promote 为 true 的非人工任务才能自动合入。此项不含提交、推送或正式发布。
+calls must equal nonlocal task count. No automatic retries. The legacy model route required transport=readonly, round budget, projectBudget and per-task reserve. Trigger only signed work, never a planning model. Preserve human evaluation, integration and signature steps. Automatic merge requires integration=workspace, signed promote=true and no human gate. It never includes commit, push or release.
 
-## 调用
+## Commands after flow.py --root PROJECT
 
-在统一的 flow.py --root 工程路径 入口后追加命令。
+1. prepare PLAN. Show digest, call count, merge choice, risk and evidence. Sign independently per [RC3](rc3.md).
+2. authorize-drive HASH TERM SIGNATURE runs one bounded sequence by dependency, normally stopping after acceptance. A signature cannot replace explicit approval.
+3. After approve or interruption use drive HASH TERM. Do not repeat accepted work. Check pending tickets and never resend without a reliable receipt. For exceptions inspect events.json or resume and revise the plan. Active calls cannot be forcibly recalled.
+4. signal accepts a prior cursor. Check on opening, events or handoff. Use sync to rebuild views. Use capacity across projects without resetting totals. Only full windows qualify for release.
 
-1. prepare 计划文件。展示签署摘要、调用数、合入选择、风险和验收依据。按 [原有协议](rc3.md) 在独立可信端签名。
-2. authorize-drive 计划哈希 任期 签名。一次有限执行，按依赖推进，默认停在已验收。来自签名端的签名不能代替用户对本轮计划的明确同意。
-3. 如已通过 approve 或进程中断，使用 drive 计划哈希 任期。已通过任务不重复，执行中任务先核对原票据，没有可靠回执不得重发。遇到 exception 查看 events.json 或执行 resume，并使用修订计划处理。已有在途操作无法强制撤销。
-4. signal 可带上次 cursor 返回变化摘要。只在打开项目、收到事件或交接时检查。不要用循环请求总控。sync 可修复看板。跨项目试验仍用 capacity 核对累计成本，不得拆分或清零。非全量窗口不用于发布。
-
-执行控制流为本地脚本，执行者调用和主会话上下文仍产生实际成本。该路径不自动降低宿主启动成本。正式发布单独使用原有全量判据。
+Local orchestration still incurs worker and lead context costs. Host startup costs remain. Apply formal release checks separately.
