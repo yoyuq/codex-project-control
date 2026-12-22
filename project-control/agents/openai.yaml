@@ -1,4 +1,0 @@
-interface:
-  display_name: "Project Control"
-  short_description: "Plan approved rounds, track usage and verify changes"
-  default_prompt: "Use $project-control to agree on project goals, show the plan, and wait for my approval of the full round before assigning work."

@@ -1,2 +1,0 @@
-# The guide loader verifies SHA-256 on raw bytes.
-project-control/references/dev-workflow-2.17.3/dev-workflow/references/**/*.md text eol=lf

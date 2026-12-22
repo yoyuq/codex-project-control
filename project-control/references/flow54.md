@@ -1,3 +1,0 @@
-# RC54 local coordination
-
-Use flow54.py with an approved, clean, ordinary project copy. Place plan.json and a trusted accept.py outside the repository. The local process runs start, route and drive. The host assigns independent native sessions by lane without chat history. Workers call exchange TERM LANE for the first card and exchange TERM LANE TICKET NOTE after each delivery. Edit only listed files. Combine editing and exchange where possible. The driver handles joint acceptance, retries, context changes and history. Start fresh sessions at handoff. Review scope changes separately. See [RC54 guide](../../GUIDE-RC54.md).

@@ -1,0 +1,14 @@
+# Optional large-file candidate mode
+
+This is an opt-in syntax-checked **candidate-object** protocol, not a new guarded apply path. The old whole-file task/worker wire shape and its 96,000-byte limit do not change. A bounded result adds unreferenced Git objects without changing the lab HEAD, index, tracked files or refs. It does not authenticate actors, allow writing to a project, run target code, bless a business result or authorize automation. An examiner still receives the final exact candidate.
+
+Run the normal narrow workflow on a trusted disposable Git repository:
+
+    python cpc.py autonomy-start --repo /absolute/lab --state /outside/state --brief "..." --allow-bounded-candidates
+    python cpc.py autonomy-tick --state /outside/state
+
+The default remains off. The opt-in is placed in the actual planner card and persists with the run. A planner may give a task exactly one reviewed existing ordinary production Python path and add result_mode equal to bounded_hunks_v1. That path must be larger than 96,000 bytes and no larger than 131,072 bytes; the existing path and content vetoes still apply. Planner choice is not authorization. The independent reviewer receives bounded_scopes entries with task_id, path and base_blob. Acceptance must return the exact list as bounded_approvals and cite each large file in its bound source facts. A block must return an empty approval list.
+
+The worker receives a distinct implement_module_bounded_hunks card. Its result must echo every bounded_authority field unchanged and contain summary and hunks. Each hunk is a start_byte integer offset from the beginning of the original pinned UTF-8 file, plus old_b64 and new_b64 with canonical Base64. Offsets must be in order and not overlap. Old bytes must be nonempty, exactly match the bound blob at that offset, and differ from their replacements. Up to four hunks, at most 2,048 removed plus inserted bytes total, with an additional proportional limit and bounded output. Pure insertion is expressed as replacement of a small unchanged anchor with that anchor and inserted text; no empty-anchor insertion. No mode, new path, full-file payload, commands, or old ticket is accepted by this mode.
+
+The product checks the exact candidate predecessor, tree, reviewed blob, content and syntax, then builds a single-path Git candidate with a private index. A downstream normal task uses the resulting exact candidate commit/tree in its ordinary handoff. The existing read-only examiner and graph export continue to distinguish candidate evidence from an applied result. Product adapters must not pass this candidate to the existing whole-file apply admission as if it were eligible for guarded writes. Temporary malformed requests are rejected without consuming the actual ticket; Git I/O interruption can leave unreachable Git objects, not applied changes.

@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-project-control"
+version = "2.0.0rc65"
+description = "Portable repository intake, trusted file exchange and guarded projections"
+requires-python = ">=3.12"
+
+[project.scripts]
+cpc = "roadmap.portable_cli:main"
+
+[tool.setuptools]
+packages = ["roadmap"]

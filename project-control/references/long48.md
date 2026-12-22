@@ -1,3 +1,0 @@
-# RC48 multi-round maintenance
-
-Use long48.py with an approved ordinary checkout. Store plan.json and a trusted accept.py in a separate state directory. Approve the entire round before starting. Do not edit active plans. The host starts native sessions by lane and supplies root, state directory, owner, lane, term and restrictions without chat history. Workers claim their file scope and advance with ticket and note. Wait for joint acceptance. Continue only on pass. Escalate exceptions, handoff and completion. After timeouts verify active work before resubmission. Use the card for rules and the brief for reference. See [RC48 guide](../../GUIDE-RC48.md).
