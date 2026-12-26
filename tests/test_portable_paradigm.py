@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -17,6 +18,7 @@ class ParadigmTest(unittest.TestCase):
         self.repo.mkdir()
         (self.repo / 'main.py').write_text('def value(): return 1\n', encoding='utf-8')
         self.git('init', '-q')
+        self.git('config', '--local', 'core.autocrlf', 'false')
         self.git('add', 'main.py')
         self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'baseline')
         self.state = self.root / 'state'
@@ -32,8 +34,13 @@ class ParadigmTest(unittest.TestCase):
 
     def cli(self, *args, rc=0):
         p = subprocess.run([sys.executable, '-B', str(SRC / 'cpc.py'), *map(str, args)],
-                           cwd=self.root, capture_output=True)
+                           cwd=self.root, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="cp936"))
         self.assertEqual(p.returncode, rc, p.stderr.decode('utf-8', 'replace'))
+        self.assertFalse(p.stdout.startswith(b"\xef\xbb\xbf"))
+        if rc:
+            self.assertTrue(p.stderr)
+            self.assertEqual(p.stdout, b"")
         return p.stdout
 
     def test_portable_receipt_consumed_by_existing_project_ledger(self):
@@ -57,6 +64,7 @@ class ParadigmTest(unittest.TestCase):
         item, = view['requirements']
         self.assertEqual(item['phase'], 'blocked')
         self.assertEqual(item['planner_block']['reason_code'], 'missing_evidence')
+        self.assertEqual(item['planner_block']['explanation'], proposal['explanation'])
         self.assertEqual(self.git('status', '--porcelain'), before)
 
     def test_bad_kind_and_non_object_duplicate_or_oversize_are_rejected(self):

@@ -34,6 +34,8 @@ python "<CPC目录>/cpc.py" capabilities
 
 如果宿主没自动读到入口，可明确要求它读 `CPC-WORKFLOW.md`。Codex 在同一目录有 `AGENTS.override.md` 时优先读取覆盖文件；Claude Code 可读取 `CLAUDE.md`，不是每个版本或配置都启用 `AGENTS.md` 回退。仓库指导本身不会打开文件权限。Windows 用户可先准备入口；受保护写入需以运行引擎的环境报告为准，不能因为进入了 WSL 就假定可写。
 
+**Windows Git 换行策略：** CPC 的证据 Git 入口刻意不读取全局 Git 配置，避免加载非项目配置。因此若 Windows 的可丢弃副本使用全局 `core.autocrlf` 策略，请先用 `git config --get core.autocrlf` 核对实际策略，再仅在这个可丢弃副本中用 `git config --local core.autocrlf true`（或实际为 `false`／`input` 时指定相应值）固定它。正常 Git 显示干净不等于隔离 Git 必然显示干净；CPC 仍拒绝真实未提交或未跟踪内容。不改全局配置，也不要为了绕过检查重写用户项目。
+
 ## 3. 怎么分工、怎么交接
 
 | 环节 | 接收什么 | 交付什么 |

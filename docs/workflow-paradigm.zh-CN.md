@@ -31,6 +31,24 @@ cpc paradigm receipt --job job.json --result outcome.json > result.staged.json
 
 `outcome.json` 只有该角色的结果对象，不含回执外壳。辅助命令不检查当前账本、不确认人员身份、不批准写入、不验证业务。先在交换目录外生成并核对，可信操作者再把完整 UTF-8 JSON 原子提交到当前角色的 `out/<job_id>.json`，由项目引擎消费；不要把输出直接写到被工作池扫描的文件。受保护交接 `exchange-*` 与最终集成 `compose/finalize` 有各自报文，不用本辅助命令代填，不更改旧流程。
 
+### 消费者如何核对前序交接
+
+在 `implement_module` 卡的 `payload.handoffs` 中，每项 `dependency` 是前序任务 ID，`receipt` 是前序已接纳工单 ID（不是回执正文哈希或模型签名），`provider_commit`、`provider_tree` 固定前序候选 Git 对象，`contract_version` 固定整个已审计划的接口集合。消费者应读取 `git show <provider_commit>:<授权路径>`，核对 `git rev-parse <provider_commit>^{tree}` 与 `provider_tree`，不要从尚未合并的工作树读取旧版依赖。
+
+当本卡包含 `plan_id` 和 `links` 时，以下纯 Python 方法能重算每个交接的契约版本：
+
+```python
+import hashlib, json
+p = job["payload"]
+canonical = json.dumps([p["plan_id"], p["links"]],
+                       sort_keys=True, ensure_ascii=True,
+                       separators=(",", ":"), allow_nan=False).encode("utf-8")
+expected_version = hashlib.sha256(canonical).hexdigest()
+assert all(h["contract_version"] == expected_version for h in p["handoffs"])
+```
+
+版本一致只证明卡内接口文字绑定；Git 对象不携带模型身份、前序回执正文或其审批签名。可信总控必须在受管账本重核前序工单确实被接纳、其候选树与回执一致，再派发当前卡。消费者如果发现不一致或材料不足，应返回阻塞，不能自行批准、重放旧单或将哈希当身份凭证。
+
 ## 不用 CPC 程序也能照做
 
 1. 在项目外建一张 `ledger.md`，记录需求、固定 Git 提交/树、参与角色、验收条件和未知项。总控写 `N-001/v1` 任务卡：目标、允许读写、输入输出契约、验收条件；复核者在卡上签明范围与保留项。

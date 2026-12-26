@@ -40,6 +40,10 @@ def capabilities():
 
 
 def main(argv=None):
+    # CPC machine-facing stdout is UTF-8, even on Windows redirected pipes.
+    # Keep caller-owned redirected streams unchanged for in-process use.
+    if argv is None and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="strict")
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args in (["--help"], ["-h"]):
         print("CPC portable workflow\n"

@@ -10,6 +10,8 @@ import subprocess
 import time
 
 from . import autonomy_start
+from . import autonomy_reexamine as reexamine
+from . import autonomy_project_interrupt as project_interrupt
 from . import autonomy_selective as selective
 from .autonomy_artifacts import publish
 from .autonomy_interrupt import audit_retired
@@ -40,9 +42,11 @@ class Project:
         if repo is not None:
             repo=Path(repo).resolve(strict=True)
             need(not self.state.is_relative_to(repo) and not repo.is_relative_to(self.state),'project state overlaps source')
-            need(Path(gitstr(repo,'rev-parse','--show-toplevel')).resolve()==repo,'exact Git root required')
+            reported = Path(local_git(repo,'rev-parse','--show-toplevel').decode('utf-8').strip())
+            need(reported.is_absolute() and reported.samefile(repo),'exact Git root required')
             pin=gitstr(repo,'rev-parse','HEAD^{commit}');tree=gitstr(repo,'rev-parse',pin+'^{tree}')
-            need(not local_git(repo,'status','--porcelain','--untracked-files=all'),'project needs a clean disposable checkout')
+            need(not local_git(repo,'status','--porcelain','--untracked-files=all'),
+                 'project needs a clean disposable checkout (the isolated Git view ignores global core.autocrlf; configure the disposable copy explicitly if needed)')
             self.state.mkdir(mode=0o700)
             (self.state/'lanes').mkdir(mode=0o700)
             self.conn=sqlite3.connect(self.db,timeout=60,isolation_level=None)
@@ -166,8 +170,15 @@ class Project:
                 child=Outbox(path,project_context=self.db)
                 try:
                     with child.transaction():
+                        if old=='reexamine_pending':
+                            reexamine.resume(self,child,before,brief,generation,pin,tree)
+                        if old=='interrupt_pending':
+                            project_interrupt.resume(self,child,before,brief,generation,pin,tree)
+                        reexamine.audit_old_receipt(child)
                         audit_retired(child)
-                        s=tick(child)
+                        # First reconcile reservation without consuming actor
+                        # output; later invalid results follow normal quarantine.
+                        s=reexamine._pipeline(child) if old in ('reexamine_pending','interrupt_pending') else reexamine.advance(self,child)
                     child.publish_pending()
                     candidate=s.get('candidate_commit');candidate_tree=s.get('candidate_tree')
                     if candidate:
@@ -187,9 +198,17 @@ class Project:
                                   snapshot=directory,reason=s.get('reason'),acceptance=s.get('acceptance'),
                                   planner_block=s.get('planner_block'),
                                   reviewed_paths=reviewed,candidate_path_blobs=objects)
+                    marker=reexamine.public_summary(s)
+                    if marker:out['reexamination']=marker
+                    interrupt=project_interrupt.public(s)
+                    if interrupt:out['interrupt']=interrupt
                 finally:
                     child.conn.close()
             except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError) as exc:
+                if old in ('reexamine_pending','interrupt_pending'):
+                    # Durable project intent can be safely retried after a
+                    # partial child commit or filesystem publication failure.
+                    raise
                 out=base|dict(phase='quarantined',reason=str(exc)[:450])
             if before!=out:
                 self.conn.execute('UPDATE lanes SET phase=?,body=? WHERE id=?',(out['phase'],encoded(out),id))
@@ -211,12 +230,20 @@ def main(argv=None):
         return compose_main(argv)
     p=argparse.ArgumentParser(description=__doc__,
         epilog='Whole candidate: compose --state DIR. Independent examination: finalize --help.'); sub=p.add_subparsers(dest='op',required=True)
-    for name in ('init','add','run','status','change','resolve-hold'):
+    for name in ('init','add','run','status','change','resolve-hold','reexamine','reexamination-evidence','interrupt'):
         a=sub.add_parser(name); a.add_argument('--state',required=True)
         if name=='init':
             a.add_argument('--repo',required=True);a.add_argument('--allow-bounded-candidates',action='store_true')
-        if name in ('change','resolve-hold'):
+        if name in ('change','resolve-hold','reexamine','reexamination-evidence'):
             a.add_argument('--evidence',required=True);a.add_argument('--accept-local-supervisor',action='store_true')
+        if name=='reexamine':
+            a.add_argument('--oracle-evidence',required=True)
+        if name=='reexamination-evidence':
+            a.add_argument('--lane',required=True)
+        if name=='interrupt':
+            for key in ('lane','job','role','reason'):a.add_argument('--'+key,required=True)
+            a.add_argument('--epoch',required=True,type=int)
+            a.add_argument('--accept-local-supervisor',action='store_true')
         if name=='add':
             a.add_argument('--id',required=True);a.add_argument('--brief',required=True)
         if name=='run':
@@ -226,6 +253,14 @@ def main(argv=None):
     project=None
     try:
         project=Project(a.state,a.repo if a.op=='init' else None,getattr(a,'allow_bounded_candidates',False))
+        if a.op=='interrupt':
+            flush(project_interrupt.command(project,lane=a.lane,job=a.job,role=a.role,epoch=a.epoch,
+                                             reason=a.reason,authorized=a.accept_local_supervisor));return 0
+        if a.op=='reexamination-evidence':
+            need(a.accept_local_supervisor,'explicit trusted local supervisor required')
+            flush(reexamine.submit_fresh(project,a.lane,Outbox.bytes_at(Path(a.evidence)),True));return 0
+        if a.op=='reexamine':
+            flush(reexamine.command(project,a.evidence,a.oracle_evidence,a.accept_local_supervisor));return 0
         if a.op=='resolve-hold':
             flush(selective.resolve_hold(project,selective.read_event(a.evidence),a.accept_local_supervisor));return 0
         if a.op=='change':

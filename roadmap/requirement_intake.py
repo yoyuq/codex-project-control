@@ -92,7 +92,8 @@ def extract(path, oid, body):
 
 def collect(repo, commit, brief):
     need(HEX.fullmatch(commit), "full lowercase immutable commit required")
-    need(local_git(repo, "rev-parse", "--show-toplevel").decode().strip() == str(repo), "use a committed Git root")
+    reported = Path(local_git(repo, "rev-parse", "--show-toplevel").decode().strip())
+    need(reported.is_absolute() and reported.samefile(repo), "use a committed Git root")
     need(local_git(repo, "rev-parse", "--verify", commit + "^{commit}").decode().strip() == commit, "not exact commit")
     raw = local_git(repo, "ls-tree", "-rlz", "--full-tree", commit)
     need(raw.count(b"\0") <= MAX_TRACKED, "tracked inventory exceeds 50000 entries; admission stopped")

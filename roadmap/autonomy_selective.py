@@ -128,6 +128,8 @@ def route_event(project,event,authorized):
         old=project.conn.execute('SELECT output FROM changes WHERE id=?',(eid,)).fetchone()
         if old:return json.loads(old[0])|dict(duplicate=True)
         project.check_pin()
+        need(not project.conn.execute("SELECT 1 FROM lanes WHERE phase IN ('reexamine_pending','interrupt_pending')").fetchone(),
+             'resume the reserved actor transition before changing the project baseline')
         base,new=event['base_commit'],event['new_commit']
         need((base,event['base_tree'])==current(project) and isinstance(new,str) and HEX.fullmatch(new) and base!=new
              and gitstr(project.repo,'rev-parse',new+'^{commit}')==new

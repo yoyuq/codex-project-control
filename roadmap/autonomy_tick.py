@@ -224,6 +224,12 @@ def tick(out):
                 as_fields(x,'id passed') and is_tag(x['id']) and type(x['passed']) is bool for x in r['checks']),
              'examiner result not bound to an exact candidate tree with checks')
         need((r['decision']=='pass')==all(x['passed'] for x in r['checks']),'verdict inconsistent with checks')
+        if s.get('reexamination'):
+            old=s['reexamination']['previous_failure']
+            prior={x['id'] for x in old['checks']}
+            fresh={x['id'] for x in r['checks']}
+            need(prior <= fresh and len(fresh)==len(r['checks']) and r['evidence_id']!=old['evidence_id'],
+                 'reexamination must repeat every original check ID without duplicates and use fresh evidence')
         out.accept(s['job'],validate=lambda x: need(x==r,'examiner result changed'))
         s.update(phase='accepted' if r['decision']=='pass' else 'blocked',acceptance=r)
     out.conn.execute('UPDATE pipeline SET body=? WHERE id=1',(encoded(s),))

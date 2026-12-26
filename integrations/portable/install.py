@@ -21,9 +21,15 @@ def run(root, host, apply):
     root = root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("目标不是目录。")
+    # Git emits the root path as UTF-8. Capture bytes so decoding fails in the
+    # caller (not a Windows subprocess reader thread using the system code page).
     git = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-                         check=True, capture_output=True, text=True)
-    if Path(git.stdout.rstrip("\n")).resolve() != root:
+                         check=True, capture_output=True)
+    reported_text = git.stdout.decode("utf-8", errors="strict").removesuffix("\n")
+    if os.name == "nt":
+        reported_text = reported_text.removesuffix("\r")
+    reported = Path(reported_text)
+    if not reported.is_absolute() or not reported.samefile(root):
         raise ValueError("请指定 Git 工作树根目录，不接受子目录。")
 
     entries = HOST_FILES[host]
@@ -56,6 +62,12 @@ def run(root, host, apply):
 
 
 def main():
+    # A redirected Windows stream otherwise inherits the ANSI code page. Keep
+    # command output decodable by callers regardless of the user's locale.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="strict")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path)
     parser.add_argument("--host", choices=tuple(HOST_FILES), default="both")

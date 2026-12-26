@@ -95,7 +95,8 @@ def outside(path, repo):
 class Repo:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
-        need(self.run("rev-parse", "--show-toplevel").decode().strip() == str(self.root), "use the exact Git root")
+        reported = Path(self.run("rev-parse", "--show-toplevel").decode().strip())
+        need(reported.is_absolute() and reported.samefile(self.root), "use the exact Git root")
         self.head = self.run("rev-parse", "HEAD").decode().strip()
         self.check()
         self._files = {}

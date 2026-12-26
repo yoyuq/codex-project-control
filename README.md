@@ -1,4 +1,4 @@
-# Codex Project Control：v2.0.0-rc.65 预发行
+# Codex Project Control：v2.0.0
 
 这套工作流不需要 Dot 账户。核心处理 Git 固定基线、需求证据、独立计划复核、任务交接、候选登记和受守卫的投影验证。Codex 和 Claude Code 用项目说明接入同一套规则，也可以用人工或本地进程传递同一种 JSON 文件。
 
@@ -7,7 +7,7 @@
 ## 安装
 
 - 免安装：解开源码发行包，在任意目录用 `python /path/to/cpc.py capabilities`（Python 3.12+ 和 Git）。
-- 命令行安装：在自己准备好的虚拟环境中运行 `python -m pip install --no-index --no-deps /path/to/codex_project_control-2.0.0rc65-py3-none-any.whl`，然后运行 `cpc capabilities`。宿主项目入口脚本和说明在源码包中；wheel 只安装引擎。
+- 命令行安装：在自己准备好的虚拟环境中运行 `python -m pip install --no-index --no-deps /path/to/codex_project_control-2.0.0-py3-none-any.whl`，然后运行 `cpc capabilities`。宿主项目入口脚本和说明在源码包中；wheel 只安装引擎。
 - [Codex / Claude Code 项目入口及操作方法](integrations/portable/INSTALL.zh-CN.md) · [需求入口](docs/requirement-intake.md) · [已有精确交接规约](docs/implementation-handoff.md)
 
 ## 权限与验收
@@ -16,7 +16,7 @@
 
 `--accept-local-supervisor` 是本地操作者显式承担信任的确认，不是账号身份认证。总控、只读以外的核心入口、策略、数据库和 Git 副本属于操作者。给不可信工作者使用独立账户/受限宿主，**只**提供任务单及自己的输出目录，不提供总控状态目录、真实仓库或凭据。同一账户内，本工具不能隔离恶意程序，也不把身份标签当作加密签名。
 
-只读证据与候选交换不依赖 Bubblewrap；Linux 上运行能力探针通过后，仍需独立策略才能把候选写入**临时隔离投影**，失败没有无保护回退。只验证投影内容和 Python AST，不执行候选代码，不替代业务测试，也不自动合并项目。macOS、Windows 原生和 WSL 写入能力未实机验证；原生 Codex、Claude Code 或 Dot 会话自动派工不属于此版本。
+只读证据与候选交换不依赖 Bubblewrap；Linux 上运行能力探针通过后，仍需独立策略才能把候选写入**临时隔离投影**，失败没有无保护回退。只验证投影内容和 Python AST，不执行候选代码，不替代业务测试，也不自动合并项目。Windows 原生受保护候选写入不支持（没有 Linux Bubblewrap 等价边界），macOS 未验证。本机 Windows Codex 原生代理与 WSL Linux 受保护引擎已通过可信操作者转交任务卡、回执实际协作。Codex、Claude Code 或 Dot 会话自动派工、账户级强隔离不在本版本中；Claude Code 原生模型执行未验证。
 
 ## 两仓盲跑实验入口
 
@@ -32,3 +32,13 @@ python cpc.py autonomy-run --state <同一状态目录>
 `autonomy-tick` 只推进一轮，适合检查；持续运行无需逐卡手工转交。`autonomy-interrupt` 只退休当前未完成作业，保留已被接受的候选和回执；`autonomy-run` 超时/中断后用同一个状态目录继续。独立验收通过才发布同一 Git 树的图、档案、清单；它们只覆盖实际扫描与复核的作用域，不是读透整仓证明。实验产出不可变的 Git 候选，不改生产工作树、不自动合并。共享目录的角色与 slot 只是受信宿主的约定，不是操作系统隔离或外部模型身份认证；不要把总控状态、真实项目凭据或验收私有断言暴露给不可信工作者。
 
 - [一个项目，多条需求](docs/project-ledger.zh-CN.md)
+
+## 恢复与验收
+
+- [项目级待定工单中断和重派](docs/project-interruption.md)：真实宿主失败、退休旧票、迟到回执拒收；不物理杀死模型进程，不重开封存失败。
+- [封存失败的严格独立 oracle 复验](docs/project-reexamination.md)：只在独立证实测试 oracle 错误后，绑定原脚本、日志、通过项命令、纠正 diff，再由全新独立验收者执行同候选；原失败保留。
+- [验收结果与能力边界](docs/v2-native-acceptance.md)
+
+## License
+
+[MIT](LICENSE).

@@ -25,7 +25,8 @@ def main(argv=None):
     state = Path(a.state).resolve()
     try:
         need(not state.is_relative_to(repo) and not repo.is_relative_to(state), 'state cannot overlap source')
-        need(Path(gitstr(repo,'rev-parse','--show-toplevel')).resolve() == repo,'exact Git root required')
+        reported = Path(local_git(repo,'rev-parse','--show-toplevel').decode('utf-8').strip())
+        need(reported.is_absolute() and reported.samefile(repo),'exact Git root required')
         repair=None
         provenance=None
         if a.repair_from or a.public_feedback:

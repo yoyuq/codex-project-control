@@ -25,6 +25,9 @@ def publish(out,s):
                unknowns=plan['unknowns']+s['review']['unknowns'],coverage='reviewed_planned_scopes_only',
                whole_repository_verified=False)
     if s.get('provenance'): graph['provenance']=s['provenance']
+    if s.get('reexamination'):
+        from .autonomy_reexamine import public_summary
+        graph['reexamination']=public_summary(s)
     from .requirement_intake import collect
     inventory, evidence = collect(repo,commit,s['base']['brief'])
     def belongs(path, scope):
