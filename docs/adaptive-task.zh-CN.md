@@ -39,7 +39,7 @@ cpc task verify --state <状态> --accept-local-supervisor
 cpc task status --state <状态>
 ```
 
-只有实际的预封 oracle 由被验证的隔离执行器运行、报告精确命名检查且 exit=0，才显示 `verified_candidate`。小任务无需独立规划/复核会话，普通局部跨文件需要独立复核，均不创建完整项目 SQLite 或全仓图档。不是把测试删除或让模型自签独立验收。Oracle stdout 是一个严格 JSON：`{"checks":[{"id":"business-case","passed":true}]}`，检查 ID 必须按首次声明顺序完全匹配。Python oracle 可从 `/work` 中显式路径加载模块，JavaScript CommonJS oracle 可 `require('/work/...')`。需要更多文件时明确列入读范围。普通项目依赖或包初始化不完整时不得造假通过。
+只有实际的预封 oracle 由被验证的隔离执行器运行、报告精确命名检查且 exit=0，才显示 `verified_candidate`。小任务无需独立规划/复核会话，普通局部跨文件需要独立复核，均不创建完整项目 SQLite 或全仓图档。不是把测试删除或让模型自签独立验收。Oracle stdout 是一个严格 JSON：`{"checks":[{"id":"business-case","passed":true}]}`，检查 ID 必须按首次声明顺序完全匹配。Python oracle 可从 Linux 的 `/work` 或 Windows 的 `CPC_WORK` 环境变量指定的投影加载模块；跨平台写法 `os.environ.get('CPC_WORK', '/work')`。JavaScript CommonJS 同样使用 `process.env.CPC_WORK || '/work'`。需要更多文件时明确列入读范围。普通项目依赖或包初始化不完整时不得造假通过。
 
 ## 自动升级不是换模板
 
@@ -53,7 +53,7 @@ cpc task status --state <状态>
 
 `cpc task capabilities` 列出可信内置能力描述（不主动调用或探测所有工具）：现有 Python AST、JavaScript syntax（`.js/.cjs` CommonJS、`.mjs` ESM）、严格 JSON、UTF-8 文本、Python/Node 实际业务 oracle，以及原 Python 复杂工程能力。任务按所需语言与预封验收选择适配器；显式 `--require` 的能力缺失会阻断，而不是假装运行。不会执行仓库的 metadata entry point、安装插件、加载任意项目脚本、打开网络或自行调用外部模型。当前复杂非 Python、超出局部文件上限、新文件/删除文件、运行时未知外部依赖等不能假装支持；原大文件 opt-in 候选协议仍走既有 `autonomy-start --allow-bounded-candidates`，本轮未把它接入 adaptive 路由。本候选以精确现存文件为界；静态风险信号仅是保守升级依据，不能证明代码不存在隐蔽语义或恶意行为。
 
-真实 oracle 当前使用 Linux Bubblewrap 只读投影与内建 libseccomp socket syscall 禁止策略，固定 Python/Node 执行器，清空环境、不挂载用户家目录、不执行项目任意命令。每次同配置可信探针验证 IPv4/IPv6/Unix socket 与 socketpair 拒绝、投影不可写后才运行。网络命名空间不可用时也不放宽网络限制；若无法验证同等隔离则 `blocked_capability`，没有无守卫回退。该配置不创建独立网络命名空间，`/proc/net` 网络元数据与系统 `/usr` 只读内容仍可能可见；禁止的是实际 socket 及相关网络能力，不承诺所有网络信息隔绝。资源保护仅为超时和输出文件限制，不是通用资源隔离。缺失守卫时可以在同一候选上明确再次 `task verify` 检查实际能力恢复，但不可升级绕过。该设计不是恶意同账户操作者的密码学证明或通用敌对代码安全沙箱；预封 oracle 由可信独立总控提供，候选与测试处于相同语言进程，不能用它证明恶意候选绝不伪装输出。高风险仍应使用真正独立审查和独立业务验证。Windows 原生该执行器未验证，需已验证的 Linux/WSL 环境；不把缺失能力降级为无保护执行。
+真实 oracle 当前使用 Linux Bubblewrap 只读投影与内建 libseccomp socket syscall 禁止策略，固定 Python/Node 执行器，清空环境、不挂载用户家目录、不执行项目任意命令。每次同配置可信探针验证 IPv4/IPv6/Unix socket 与 socketpair 拒绝、投影不可写后才运行。网络命名空间不可用时也不放宽网络限制；若无法验证同等隔离则 `blocked_capability`，没有无守卫回退。该配置不创建独立网络命名空间，`/proc/net` 网络元数据与系统 `/usr` 只读内容仍可能可见；禁止的是实际 socket 及相关网络能力，不承诺所有网络信息隔绝。资源保护仅为超时和输出文件限制，不是通用资源隔离。缺失守卫时可以在同一候选上明确再次 `task verify` 检查实际能力恢复，但不可升级绕过。该设计不是恶意同账户操作者的密码学证明或通用敌对代码安全沙箱；预封 oracle 由可信独立总控提供，候选与测试处于相同语言进程，不能用它证明恶意候选绝不伪装输出。高风险仍应使用真正独立审查和独立业务验证。Windows 原生使用另一个 [AppContainer / Job Object 受保护执行器](windows-native.zh-CN.md)；只有真实探针及实际业务检查通过才接受。旧受保护写入的 Linux Bubblewrap 路径仍独立，不把缺失能力降级为无保护执行。
 
 小任务若原宿主实际等待批准，使用 `task observe --state ... --card-id ... --expected-seq ... --observed-worker ... --observed-state approval_wait --note "实际观察" --accept-local-supervisor`；同卡只有确认原宿主已不再等待才可记录 `running`。旧序列或其他工作者不可解锁，审批不由此命令授予。Oracle 运行中总控异常终止会留下不确定 attempt；确认原进程实际终止后，`task recover --state ... --attempt-id ... --note "实际终止观察" --accept-local-supervisor` 才可对同一候选和原 oracle 恢复验证，禁止静默重复启动。
 

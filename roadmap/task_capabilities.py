@@ -47,6 +47,13 @@ def capability_check(key,repo=None,state=None):
     runtime=CATALOG[key]['runtime']
     if runtime in ('node','node-sandbox'):exe('node',repo,state)
     if runtime.endswith('-sandbox'):
+        if sys.platform=='win32':
+            if key in ('oracle.python','oracle.javascript'):
+                from .windows_guard import api
+                try:api()
+                except (OSError,AttributeError):pass
+                else:return dict(id=key,version=CATALOG[key]['version'],availability='prerequisites_present',runtime_probe_not_yet_execution=True)
+            return dict(id=key,version=CATALOG[key]['version'],availability='verification_guard_unavailable',runtime_probe_not_yet_execution=True,preparation_only=True)
         need(sys.platform=='linux' and Path('/usr/bin/bwrap').is_file(),'verified isolated local oracle requires Linux Bubblewrap; no unguarded fallback')
         if runtime=='python-sandbox':need(Path('/usr/bin/python3').is_file(),'sandbox Python runtime missing')
     return dict(id=key,version=CATALOG[key]['version'],availability='prerequisites_present',
@@ -177,7 +184,7 @@ def validate_change(key,path,before,after,repo,state):
     elif key=='candidate.javascript.syntax':
         node=exe('node',repo,state);mode='module' if path.endswith('.mjs') else 'commonjs'
         proc=subprocess.run([node,'--check','--input-type='+mode],input=after,capture_output=True,
-                            env={'PATH':local_git_env()['PATH']},timeout=10)
+                            env={k:v for k,v in local_git_env().items() if k in ('PATH','SYSTEMROOT')},timeout=10)
         need(proc.returncode==0,'JavaScript syntax/profile check failed; .js uses CommonJS, .mjs uses module')
         if [ln.strip() for ln in old.splitlines() if JS_BOUNDARY.search(ln)] != [ln.strip() for ln in new.splitlines() if JS_BOUNDARY.search(ln)]:
             signals.append('javascript_interface_or_import_boundary_changed')
@@ -247,7 +254,17 @@ def oracle_runner(key,repo,state,projection,oracle,expected):
     arbitrary command string is made available. This is an engineering isolation
     boundary, not attestation against hostile same-account supervisors.
     """
-    capability_check(key,repo,state)
+    availability=capability_check(key,repo,state)
+    if availability['availability']=='verification_guard_unavailable':
+        return dict(capability=key,version=1,passed=False,reason='guard_unavailable',detail='Windows native protected verifier unavailable; no unguarded execution',checks=[])
+    if sys.platform=='win32':
+        from .windows_guard import guarded_oracle
+        try:rc,out,err,why=guarded_oracle(key,state,projection,oracle,repo)
+        except (OSError,ValueError,subprocess.SubprocessError) as exc:
+            return dict(capability=key,version=1,passed=False,reason='guard_unavailable',detail=str(exc)[:300],checks=[])
+        if why:
+            return dict(capability=key,version=1,passed=False,reason='oracle_timeout' if why=='timeout' else 'oracle_output_limit',exit=rc,checks=[])
+        return oracle_verdict(key,rc,out,err,expected,'windows_appcontainer_job_readonly_probe')
     with tempfile.TemporaryDirectory(prefix='task-oracle-',dir=state) as tmp:
         root=Path(tmp);work=root/'work';work.mkdir()
         for path,data in projection.items():
@@ -285,16 +302,20 @@ def oracle_runner(key,repo,state,projection,oracle,expected):
                 out=(root/'stdout').read_bytes();err=(root/'stderr').read_bytes();rc=proc.returncode
         except subprocess.TimeoutExpired:
             return dict(capability=key,version=1,passed=False,reason='oracle_timeout',exit=None,checks=[])
-        try:
-            record=strict_json(out.decode('utf8'))
-            checks=record['checks'];valid=(type(record) is dict and set(record)=={'checks'} and type(checks) is list
-                    and all(type(x) is dict and set(x)=={'id','passed'} and type(x['passed']) is bool for x in checks)
-                    and [x['id'] for x in checks]==expected)
-        except (ValueError,TypeError,KeyError,UnicodeError):checks=[];valid=False
-        # A test verdict is accepted only when the independently supplied oracle
-        # really executed and emits the exact predeclared checks plus exit zero.
-        passed=rc==0 and valid and all(x['passed'] for x in checks)
-        return dict(capability=key,version=1,passed=passed,exit=rc,checks=checks if valid else [],guard='bwrap_readonly_probe_and_seccomp_no_socket',
-                    stdout_sha256=hashlib.sha256(out).hexdigest(),stderr_sha256=hashlib.sha256(err).hexdigest(),
-                    reason='passed' if passed else ('guard_unavailable' if err.startswith(b'bwrap:') and not valid else 'oracle_failed'),
-                    stderr_tail=err[-1024:].decode('utf8','replace'))
+        return oracle_verdict(key,rc,out,err,expected,'bwrap_readonly_probe_and_seccomp_no_socket')
+
+
+def oracle_verdict(key,rc,out,err,expected,guard):
+    try:
+        record=strict_json(out.decode('utf8'))
+        checks=record['checks'];valid=(type(record) is dict and set(record)=={'checks'} and type(checks) is list
+                and all(type(x) is dict and set(x)=={'id','passed'} and type(x['passed']) is bool for x in checks)
+                and [x['id'] for x in checks]==expected)
+    except (ValueError,TypeError,KeyError,UnicodeError):checks=[];valid=False
+    # A test verdict is accepted only when the independently supplied oracle
+    # really executed and emits the exact predeclared checks plus exit zero.
+    passed=rc==0 and valid and all(x['passed'] for x in checks)
+    return dict(capability=key,version=1,passed=passed,exit=rc,checks=checks if valid else [],guard=guard,
+                stdout_sha256=hashlib.sha256(out).hexdigest(),stderr_sha256=hashlib.sha256(err).hexdigest(),
+                reason='passed' if passed else ('guard_unavailable' if err.startswith(b'bwrap:') and not valid else 'oracle_failed'),
+                stderr_tail=err[-1024:].decode('utf8','replace'))

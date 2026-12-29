@@ -18,6 +18,10 @@
 
 只读证据与候选交换不依赖 Bubblewrap；Linux 上运行能力探针通过后，仍需独立策略才能把候选写入**临时隔离投影**，失败没有无保护回退。只验证投影内容和 Python AST，不执行候选代码，不替代业务测试，也不自动合并项目。Windows 原生受保护候选写入不支持（没有 Linux Bubblewrap 等价边界），macOS 未验证。本机 Windows Codex 原生代理与 WSL Linux 受保护引擎已通过可信操作者转交任务卡、回执实际协作。Codex、Claude Code 或 Dot 会话自动派工、账户级强隔离不在本版本中；Claude Code 原生模型执行未验证。
 
+## Windows 原生兼容候选
+
+[Windows 原生使用与能力边界](docs/windows-native.zh-CN.md)：原生控制器、静态证据、候选准备，以及受 AppContainer / Job Object 实际探针约束的 Python 与 Node scoped oracle；缺少可验证守卫则明确阻断。
+
 ## 按需任务候选入口
 
 [统一 `cpc task` 自适应工程入口](docs/adaptive-task.zh-CN.md)：简单只读任务不启动完整控制器，小局部任务只发一张候选卡并执行预封业务检查，普通局部跨文件补独立复核，复杂/高风险启用原有工作流。能力不足明确阻塞，无弱回退。

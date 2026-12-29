@@ -38,9 +38,9 @@ def strict_pairs(pairs):
 
 
 def read_json(p):
-    flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)|getattr(os,'O_BINARY',0)
+    from .windows_paths import regular_fd
     need(not Path(p).is_symlink(),'task record cannot be a symlink')
-    fd=os.open(p,flags)
+    fd=regular_fd(p)
     with os.fdopen(fd,'rb') as f:
         obj=os.fstat(f.fileno());need(stat.S_ISREG(obj.st_mode) and obj.st_nlink==1 and obj.st_size<=MAX_RECORD,
                                     'expected a single bounded regular task record')
@@ -64,7 +64,8 @@ def atomic(p,v):
 
 @contextmanager
 def locked(root):
-    lock=root/'.task.lock';need(not lock.is_symlink(),'unsafe task lock')
+    from .windows_paths import reject_reparse
+    lock=root/'.task.lock';reject_reparse(lock);need(not lock.is_symlink(),'unsafe task lock')
     with lock.open('a+b') as f:
         if os.name=='nt':
             import msvcrt
@@ -98,7 +99,8 @@ def exact_checkout(repo,pin=None,tree=None):
 
 def checked_scope(write,read):
     from .organize import safe
-    need(len(write)+len(read)<=64 and len(write)==len(set(write)) and len(read)==len(set(read))
+    from .windows_paths import no_aliases
+    need(no_aliases(write+read) and len(write)+len(read)<=64 and len(write)==len(set(write)) and len(read)==len(set(read))
          and not set(write)&set(read) and all(type(x) is str and len(x)<=220 and safe(x) for x in write+read),
          'unsafe, protected, duplicate or oversized literal scope')
     return sorted(write),sorted(read)
@@ -109,8 +111,12 @@ def oracle_read(a):
         need(not a.oracle_kind and not a.check,'oracle requires a file, runtime and check IDs together');return None
     need(a.oracle_kind in ('python','javascript') and 0<len(a.check)<=80 and len(a.check)==len(set(a.check))
          and all(LABEL.fullmatch(x) for x in a.check),'explicit runtime and unique expected oracle check IDs required')
+    from .windows_paths import regular_fd, reject_reparse
+    reject_reparse(a.oracle)
     path=Path(a.oracle).resolve(strict=True);need(path.is_file(),'expected independent local oracle file')
-    with path.open('rb') as f:data=f.read(32769)
+    with os.fdopen(regular_fd(path),'rb') as f:
+        info=os.fstat(f.fileno());need(stat.S_ISREG(info.st_mode) and info.st_nlink==1,'expected ordinary single-link oracle file')
+        data=f.read(32769)
     need(0<len(data)<=32768,'oracle size exceeds cap')
     from .implementation_handoff import DENIED_TEXT
     text=data.decode('utf8');need('\0' not in text and not DENIED_TEXT.search(text),'possible protected material in oracle')
@@ -154,11 +160,12 @@ def route(s,root,floor=0):
         if req['oracle']:selected.append(req['oracle']['capability'])
     need(all(key in CATALOG for key in req['required']), 'requested capability not installed in the trusted catalog')
     need(set(req['required'])<=set(selected),'required capability not supported by selected execution route; no fallback')
-    for key in selected:capability_check(key,repo,root)
+    availability=[capability_check(key,repo,root) for key in selected]
     mode=next(k for k,v in LEVELS.items() if v==level)
     return dict(mode=mode,reasons=reasons or ['bounded_exact_local_scope'],capabilities=selected,
                 scope_confidence='operator_declared_and_git_bound_not_whole_repo_proof',
-                grants_platform_approval=False,native_dispatch=False)
+                grants_platform_approval=False,native_dispatch=False,
+                **({'verification_guard_unavailable':True} if any(x.get('preparation_only') for x in availability) else {}))
 
 
 def issue(s):
@@ -228,6 +235,8 @@ def start(a):
                     native_dispatch=False,project_state_created=False,approval_authorized=False,automatic_apply=False)
     need(a.repo and a.state and a.accept_local_supervisor and LABEL.fullmatch(a.worker),
          'change task needs disposable repo, separate state, named worker and explicit trusted local supervisor')
+    from .windows_paths import reject_reparse
+    reject_reparse(a.repo);reject_reparse(a.state)
     repo=Path(a.repo).resolve(strict=True);root=Path(a.state).resolve()
     need(not repo.is_relative_to(root) and not root.is_relative_to(repo),'task state overlaps source')
     pin,tree=exact_checkout(repo);write,read=checked_scope(a.write,a.read);oracle=oracle_read(a)
@@ -477,7 +486,8 @@ def result_wire(a):
         path,sep,source=spec.partition('=')
         need(sep and path in card['write_paths'] and path not in seen,'result file must be an exact unique card write path')
         seen.add(path);p=Path(source);need(p.is_file() and not p.is_symlink(),'candidate source must be an ordinary local file')
-        fd=os.open(p,os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)|getattr(os,'O_BINARY',0))
+        from .windows_paths import regular_fd
+        fd=regular_fd(p)
         with os.fdopen(fd,'rb') as f:
             obj=os.fstat(f.fileno());need(stat.S_ISREG(obj.st_mode) and obj.st_nlink==1,'candidate input must be one ordinary local file')
             data=f.read(96001)
@@ -518,6 +528,8 @@ def main(argv=None):
         elif a.op=='start':value=start(a)
         elif a.op=='result':value=result_wire(a)
         else:
+            from .windows_paths import reject_reparse
+            reject_reparse(a.state)
             root=Path(a.state).resolve(strict=True)
             if a.op in ('status','card'):
                 s=load(root);value=view(root,s) if a.op=='status' else current_card(root,s)

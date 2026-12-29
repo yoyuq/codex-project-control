@@ -34,6 +34,8 @@ def mark_project_owner(state, project_db):
 
 class Outbox:
     def __init__(self, state, *, create=False, project_context=None):
+        from .windows_paths import reject_reparse
+        reject_reparse(state)
         self.root = Path(state).resolve()
         marker=self.root/'project-owner.json'
         try:
@@ -116,8 +118,8 @@ class Outbox:
 
     @staticmethod
     def bytes_at(path):
-        flags = os.O_RDONLY | getattr(os,'O_NOFOLLOW',0) | getattr(os,'O_NONBLOCK',0) | getattr(os,'O_BINARY',0)
-        fd = os.open(path, flags)
+        from .windows_paths import regular_fd
+        fd = regular_fd(path)
         with os.fdopen(fd,'rb') as stream:
             info = os.fstat(stream.fileno())
             need(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= MAX_RECORD+1,

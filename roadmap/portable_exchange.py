@@ -28,7 +28,10 @@ CARD_LIMIT = 4 * MAX_TOTAL + 32768
 
 
 def read_json(path, cap):
-    with open(path, "rb") as f:
+    from .windows_paths import regular_fd
+    import stat
+    with os.fdopen(regular_fd(path), "rb") as f:
+        info=os.fstat(f.fileno());need(stat.S_ISREG(info.st_mode) and info.st_nlink==1, "expected ordinary single-link exchange file")
         data = f.read(cap + 1)
     need(len(data) <= cap, "exchange file exceeds byte limit")
     return json.loads(data.decode("utf-8"), object_pairs_hook=strict_pairs,

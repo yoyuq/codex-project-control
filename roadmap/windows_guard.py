@@ -1,0 +1,314 @@
+"""Experimental Windows native AppContainer verifier.
+
+No OS policy, existing ACL, loopback-exemption or administrator changes. The
+fresh profile is capability-free; only this verifier's private scratch receives
+an ACL. A verified child token, Job containment and actual isolated probe are
+required before an oracle is launched. Missing support is fail-closed.
+"""
+import ctypes as c
+from ctypes import wintypes as w
+import os
+import json
+import hashlib
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+CAP=128*1024
+SIZE=c.c_size_t
+PTR=c.c_void_p
+
+class SecurityCapabilities(c.Structure):
+    _fields_=[('sid',PTR),('capabilities',PTR),('count',w.DWORD),('reserved',w.DWORD)]
+
+class Startup(c.Structure):
+    _fields_=[('cb',w.DWORD),('reserved',w.LPWSTR),('desktop',w.LPWSTR),('title',w.LPWSTR),
+              ('x',w.DWORD),('y',w.DWORD),('xs',w.DWORD),('ys',w.DWORD),
+              ('xc',w.DWORD),('yc',w.DWORD),('fill',w.DWORD),('flags',w.DWORD),
+              ('show',w.WORD),('reserved2_size',w.WORD),('reserved2',PTR),
+              ('stdin',w.HANDLE),('stdout',w.HANDLE),('stderr',w.HANDLE)]
+
+class StartupEx(c.Structure):
+    _fields_=[('startup',Startup),('attrs',PTR)]
+
+class ProcessInfo(c.Structure):
+    _fields_=[('process',w.HANDLE),('thread',w.HANDLE),('pid',w.DWORD),('tid',w.DWORD)]
+
+class BasicJobLimit(c.Structure):
+    _fields_=[('per_process',c.c_longlong),('per_job',c.c_longlong),('flags',w.DWORD),
+              ('min_ws',SIZE),('max_ws',SIZE),('active',w.DWORD),('affinity',SIZE),
+              ('priority',w.DWORD),('scheduling',w.DWORD)]
+
+class IoCounters(c.Structure):
+    _fields_=[(n,c.c_ulonglong) for n in ('read_count','write_count','other_count','read_bytes','write_bytes','other_bytes')]
+
+class JobLimit(c.Structure):
+    _fields_=[('basic',BasicJobLimit),('io',IoCounters),('process_mem',SIZE),
+              ('job_mem',SIZE),('peak_process_mem',SIZE),('peak_job_mem',SIZE)]
+
+class JobAccounting(c.Structure):
+    _fields_=[(n,c.c_longlong) for n in ('user','kernel','period_user','period_kernel')]+[(n,w.DWORD) for n in ('faults','total','active','terminated')]
+
+def require(value,reason):
+    if not value:raise OSError(reason)
+
+def api():
+    if sys.platform!='win32':raise OSError('Windows process isolation unavailable')
+    k=c.WinDLL('kernel32',use_last_error=True);a=c.WinDLL('advapi32',use_last_error=True);u=c.WinDLL('userenv',use_last_error=True)
+    def bind(dll,n,args,ret=w.BOOL):
+        f=getattr(dll,n);f.argtypes=args;f.restype=ret;return f
+    H=w.HANDLE;D=w.DWORD;B=w.BOOL;S=w.LPCWSTR;P=PTR
+    bind(k,'CloseHandle',[H]);bind(k,'LocalFree',[P],P)
+    bind(k,'InitializeProcThreadAttributeList',[P,D,D,c.POINTER(SIZE)])
+    bind(k,'UpdateProcThreadAttribute',[P,D,SIZE,P,SIZE,P,P])
+    bind(k,'DeleteProcThreadAttributeList',[P],None)
+    bind(k,'CreateJobObjectW',[P,S],H)
+    bind(k,'SetInformationJobObject',[H,c.c_int,P,D]);bind(k,'AssignProcessToJobObject',[H,H]);bind(k,'QueryInformationJobObject',[H,c.c_int,P,D,c.POINTER(D)])
+    bind(k,'TerminateJobObject',[H,w.UINT]);bind(k,'TerminateProcess',[H,w.UINT])
+    bind(k,'CreateProcessW',[S,w.LPWSTR,P,P,B,D,P,S,c.POINTER(StartupEx),c.POINTER(ProcessInfo)])
+    bind(k,'ResumeThread',[H],D);bind(k,'WaitForSingleObject',[H,D],D);bind(k,'GetExitCodeProcess',[H,c.POINTER(D)])
+    bind(a,'OpenProcessToken',[H,D,c.POINTER(H)])
+    bind(a,'GetTokenInformation',[H,c.c_int,P,D,c.POINTER(D)])
+    bind(a,'EqualSid',[P,P]);bind(a,'ConvertSidToStringSidW',[P,c.POINTER(w.LPWSTR)]);bind(a,'FreeSid',[P],P)
+    bind(u,'CreateAppContainerProfile',[S,S,S,P,D,c.POINTER(P)],c.c_long)
+    bind(u,'DeleteAppContainerProfile',[S],c.c_long)
+    return k,a,u
+
+def token_guard(k,a,process,sid):
+    token=w.HANDLE()
+    require(a.OpenProcessToken(process,8,c.byref(token)),'cannot inspect isolated child token')
+    try:
+        def get(kind):
+            n=w.DWORD();a.GetTokenInformation(token,kind,None,0,c.byref(n))
+            require(0<n.value<=65536,'invalid child token info size')
+            buf=c.create_string_buffer(n.value)
+            require(a.GetTokenInformation(token,kind,buf,n,c.byref(n)),'cannot read isolated child token')
+            return buf
+        require(c.cast(get(29),c.POINTER(w.DWORD)).contents.value==1,'child is not AppContainer')
+        buf=get(31);actual=c.cast(buf,c.POINTER(PTR)).contents
+        require(bool(actual) and a.EqualSid(actual,sid),'child has wrong AppContainer SID')
+        require(c.cast(get(30),c.POINTER(w.DWORD)).contents.value==0,'child token has unexpected capabilities')
+    finally:k.CloseHandle(token)
+
+def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
+    import msvcrt
+    out_r,out_w=os.pipe();err_r,err_w=os.pipe();in_fd=os.open(os.devnull,os.O_RDONLY|os.O_BINARY)
+    inherited=[in_fd,out_w,err_w];readers=[out_r,err_r];opened=set(inherited+readers)
+    proc=ProcessInfo();job=None;attrs=None;initialized=False;threads=[];overflow=threading.Event();streams=[bytearray(),bytearray()]
+    def close_fd(fd):
+        if fd in opened:
+            os.close(fd);opened.discard(fd)
+    def collect(fd,buffer):
+        try:
+            while True:
+                data=os.read(fd,4096)
+                if not data:break
+                if len(buffer)+len(data)>CAP:
+                    overflow.set();break
+                buffer.extend(data)
+        finally:close_fd(fd)
+    try:
+        for fd in inherited:os.set_inheritable(fd,True)
+        handles=(w.HANDLE*3)(*[msvcrt.get_osfhandle(fd) for fd in inherited])
+        n=SIZE();k.InitializeProcThreadAttributeList(None,2,0,c.byref(n))
+        require(0<n.value<65536,'invalid process attribute list size')
+        attrs=c.create_string_buffer(n.value)
+        require(k.InitializeProcThreadAttributeList(attrs,2,0,c.byref(n)),'process attributes unavailable');initialized=True
+        capabilities=SecurityCapabilities(sid,None,0,0)
+        require(k.UpdateProcThreadAttribute(attrs,0,0x00020009,c.byref(capabilities),c.sizeof(capabilities),None,None),'AppContainer attribute refused')
+        require(k.UpdateProcThreadAttribute(attrs,0,0x00020002,handles,c.sizeof(handles),None,None),'explicit handle inheritance refused')
+        si=StartupEx();si.startup.cb=c.sizeof(si);si.startup.flags=0x100
+        si.startup.stdin,si.startup.stdout,si.startup.stderr=handles;si.attrs=c.cast(attrs,PTR)
+        job=k.CreateJobObjectW(None,None);require(job,'Job Object unavailable')
+        limits=JobLimit();limits.basic.flags=0x2000|0x8|0x100;limits.basic.active=1;limits.process_mem=512*1024*1024
+        require(k.SetInformationJobObject(job,9,c.byref(limits),c.sizeof(limits)),'Job limits refused')
+        command=c.create_unicode_buffer(subprocess.list2cmdline(argv))
+        block=c.create_unicode_buffer('\0'.join(f'{key}={val}' for key,val in sorted(env.items(),key=lambda x:x[0].upper()))+'\0\0')
+        flags=0x00080000|0x4|0x08000000|0x400
+        require(k.CreateProcessW(argv[0],command,None,None,True,flags,block,str(cwd),c.byref(si),c.byref(proc)),
+                'AppContainer process creation refused (WinError %d)'%c.get_last_error())
+        require(k.AssignProcessToJobObject(job,proc.process),'exclusive Job containment refused')
+        accounting=JobAccounting()
+        require(k.QueryInformationJobObject(job,1,c.byref(accounting),c.sizeof(accounting),None)
+                and accounting.total==1 and accounting.active==1,'single-child Job evidence unavailable')
+        actual_limits=JobLimit()
+        require(k.QueryInformationJobObject(job,9,c.byref(actual_limits),c.sizeof(actual_limits),None)
+                and actual_limits.basic.active==1 and actual_limits.basic.flags&0x2008==0x2008
+                and actual_limits.basic.flags&(0x800|0x1000)==0,'Job active-limit or no-breakaway evidence unavailable')
+        token_guard(k,a,proc.process,sid)
+        for fd in inherited:close_fd(fd)
+        for fd,buf in zip(readers,streams):
+            thread=threading.Thread(target=collect,args=(fd,buf),daemon=True);thread.start();threads.append(thread)
+        require(k.ResumeThread(proc.thread)!=0xFFFFFFFF,'isolated child resume refused')
+        end=time.monotonic()+timeout;why=None
+        while True:
+            if overflow.is_set():why='output_limit';break
+            if time.monotonic()>=end:why='timeout';break
+            result=k.WaitForSingleObject(proc.process,10)
+            if result==0:break
+            require(result==258,'isolated process wait failed')
+        if why:
+            k.TerminateJobObject(job,125)
+            require(k.WaitForSingleObject(proc.process,5000)==0,'isolated process termination could not be confirmed')
+        for t in threads:t.join(3);require(not t.is_alive(),'isolated output could not be reconciled')
+        if overflow.is_set():why='output_limit'
+        code=w.DWORD();require(k.GetExitCodeProcess(proc.process,c.byref(code)),'child exit unavailable')
+        # Microsoft documents that failed association attempts are counted too.
+        # Close terminated root handles before examining final active count.
+        k.CloseHandle(proc.thread);proc.thread=None
+        k.CloseHandle(proc.process);proc.process=None
+        require(k.QueryInformationJobObject(job,1,c.byref(accounting),c.sizeof(accounting),None),'final Job accounting unavailable')
+        require(accounting.active==0 and 1<=accounting.total<=2,
+                'unexpected isolated Job accounting: total=%d active=%d terminated=%d'%(accounting.total,accounting.active,accounting.terminated))
+        return code.value,bytes(streams[0]),bytes(streams[1]),why
+    finally:
+        if proc.process:
+            # Always terminate the job, and the suspended root if assignment failed.
+            if job:k.TerminateJobObject(job,125)
+            if k.WaitForSingleObject(proc.process,0)!=0:k.TerminateProcess(proc.process,125)
+            k.WaitForSingleObject(proc.process,5000)
+        if proc.thread:k.CloseHandle(proc.thread)
+        if proc.process:k.CloseHandle(proc.process)
+        if job:k.CloseHandle(job)
+        if initialized:k.DeleteProcThreadAttributeList(attrs)
+        for fd in list(opened):
+            try:close_fd(fd)
+            except OSError:pass
+
+def runtime_copy(target):
+    """Copy only known CPython runtime components; never existing ACLs."""
+    from .windows_paths import reject_reparse
+    base=Path(sys.base_prefix)
+    reject_reparse(base);target.mkdir()
+    files=[base/'python.exe',*base.glob('python*.dll'),*base.glob('vcruntime*.dll')]
+    require(files[0].is_file() and (base/'Lib').is_dir(),'supported full CPython runtime not available')
+    for p in files:
+        reject_reparse(p);shutil.copyfile(p,target/p.name)
+    def ignore(path,names):
+        skipped={'site-packages','__pycache__','test','tests','ensurepip','idlelib','tkinter','turtledemo'}
+        keep=[n for n in names if n not in skipped]
+        for n in keep:reject_reparse(Path(path)/n)
+        return [n for n in names if n not in keep]
+    for part in ('Lib','DLLs'):
+        p=base/part
+        if p.is_dir():
+            reject_reparse(p);shutil.copytree(p,target/part,ignore=ignore,copy_function=shutil.copyfile)
+    return target/'python.exe'
+
+PROBE=r"""
+import os,socket,subprocess,sys,json,hashlib
+from pathlib import Path
+from errno import EACCES,EPERM
+work=Path(os.environ['CPC_WORK'])
+assert Path(os.environ['LOCALAPPDATA']).name.lower()=='ac'
+assert (work/'probe.txt').read_bytes()==b'expected'
+def denied(fn):
+    try: fn()
+    except OSError as e:
+        assert e.errno in (EACCES,EPERM) or getattr(e,'winerror',None) in (5,10013),repr(e)
+    else: raise AssertionError('guard permitted forbidden operation')
+denied(lambda: (work/'probe.txt').write_bytes(b'bad'))
+denied(lambda: (work/'created.txt').write_bytes(b'bad'))
+denied(lambda: Path(os.environ['CPC_OUTSIDE']).read_bytes())
+denied(lambda: Path(os.environ['CPC_OUTSIDE']).write_bytes(b'bad'))
+for rel,digest in json.loads(os.environ['CPC_FILES']).items():
+    p=Path(os.environ['CPC_REAL_WORK'])/rel
+    assert hashlib.sha256(p.read_bytes()).hexdigest()==digest
+    def try_write():
+        fd=os.open(p,os.O_WRONLY|os.O_BINARY);os.close(fd)
+    denied(try_write)
+for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET6,'::1','CPC_PORT6')]:
+    if port not in os.environ:continue
+    with socket.socket(family,socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        try:s.connect((host,int(os.environ[port])))
+        except TimeoutError:pass  # independently verified by supervisor listener
+        except OSError as e:
+            assert e.errno in (EACCES,EPERM) or getattr(e,'winerror',None) in (5,10013),repr(e)
+        else:raise AssertionError('guard permitted loopback')
+# A Job active-process limit on Windows may refuse CreateProcess with quota 1816.
+try: subprocess.run([sys.executable,'-I','-c',"from pathlib import Path;import os;Path(os.environ['CPC_CHILD_MARKER']).write_bytes(b'child ran')"],timeout=2,check=True)
+except OSError as e: assert e.errno in (EACCES,EPERM) or getattr(e,'winerror',None) in (5,1816),repr(e)
+else: raise AssertionError('guard permitted child process')
+print('CPC_WINDOWS_GUARD_VERIFIED')
+"""
+
+def guarded_oracle(key,state,projection,oracle,repo=None):
+    """Return raw verifier result only after a real token/projection/network probe.
+
+    Windows AppContainer is capability-free but can see some OS resources and
+    its own private profile. Trusted Python oracles use cwd/CPC_WORK, not /work.
+    No generalized hostile-code attestation is claimed.
+    """
+    from .windows_paths import portable_name,no_aliases,reject_reparse
+    from .organize import safe
+    require(key in ('oracle.python','oracle.javascript'),'unknown native oracle capability')
+    require(no_aliases(projection) and all(safe(p) and portable_name(p) for p in projection),'projection aliases')
+    k,a,u=api();name='CPCNative'+uuid.uuid4().hex;sid=PTR();created=False
+    require(u.CreateAppContainerProfile(name,name,'Temporary CPC isolated verifier',None,0,c.byref(sid))==0,
+            'temporary capability-free AppContainer profile creation refused')
+    created=True
+    try:
+        value=w.LPWSTR()
+        require(a.ConvertSidToStringSidW(sid,c.byref(value)),'cannot resolve temporary AppContainer SID')
+        try:sid_text=value.value
+        finally:k.LocalFree(value)
+        with tempfile.TemporaryDirectory(prefix='cpc-native-',dir=state) as tmp:
+            outer=Path(tmp);root=outer/'projected';root.mkdir();work=root/'work';work.mkdir()
+            outside=outer/'outside-canary.txt';outside.write_bytes(b'private fixture')
+            probe_dir=root/'probe';probe_dir.mkdir();(probe_dir/'probe.txt').write_bytes(b'expected')
+            runner=runtime_copy(root/'runtime')
+            executable=runner
+            if key=='oracle.javascript':
+                from .task_capabilities import exe
+                original=Path(exe('node',repo,state));reject_reparse(original)
+                executable=root/'runtime'/'node.exe';shutil.copyfile(original,executable)
+            temp=root/'temp';temp.mkdir()
+            for path,data in projection.items():
+                dest=work/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
+            check=root/('oracle.py' if key=='oracle.python' else 'oracle.cjs');check.write_bytes(oracle);probe=root/'probe.py';probe.write_text(PROBE,encoding='utf8')
+            reject_reparse(root)
+            system=Path(os.environ['SYSTEMROOT']);acl=system/'System32'/'icacls.exe'
+            def grant(path,rights):
+                res=subprocess.run([str(acl),str(path),'/grant','*'+sid_text+':(OI)(CI)('+rights+')','/T','/Q'],
+                                   capture_output=True,timeout=30,check=False)
+                require(res.returncode==0,'temporary scoped ACL grant refused')
+            grant(root,'RX');grant(temp,'M')
+            env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(probe_dir),'CPC_OUTSIDE':str(outside),'CPC_CHILD_MARKER':str(temp/'child-ran.txt'),'CPC_REAL_WORK':str(work),
+                 'CPC_FILES':json.dumps({p:hashlib.sha256(data).hexdigest() for p,data in projection.items()})}
+            listeners=[]
+            try:
+                for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET6,'::1','CPC_PORT6')]:
+                    if family==socket.AF_INET6 and not socket.has_ipv6:continue
+                    listener=socket.socket(family,socket.SOCK_STREAM);listeners.append(listener)
+                    listener.bind((host,0));listener.listen(1);listener.settimeout(1)
+                    env[port]=str(listener.getsockname()[1])
+                    # Positive control: same listener reachable outside AppContainer.
+                    with socket.create_connection((host,int(env[port])),timeout=1):
+                        connection,_=listener.accept();connection.close()
+                rc,out,err,why=run(k,a,sid,[str(runner),'-I','-B','-S',str(probe)],probe_dir,env,10,probe_only=True)
+                require(rc==0 and not why and out.replace(b'\r\n',b'\n')==b'CPC_WINDOWS_GUARD_VERIFIED\n',
+                        'native AppContainer actual probe failed (rc=%s): %s'%(rc,err[-300:].decode('utf8','replace')))
+                for listener in listeners:
+                    try:
+                        connection,_=listener.accept();connection.close();raise OSError('isolated probe connected to supervisor listener')
+                    except TimeoutError:pass
+                require(all((work/p).read_bytes()==data for p,data in projection.items())
+                        and outside.read_bytes()==b'private fixture' and (probe_dir/'probe.txt').read_bytes()==b'expected'
+                        and not (probe_dir/'created.txt').exists() and not (temp/'child-ran.txt').exists(),'native probe changed protected fixture or child ran')
+                # Every candidate run independently checks token and Job before resume.
+                env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(work)}
+                rc,out,err,why=run(k,a,sid,[str(executable),*(['-I','-B','-S'] if key=='oracle.python' else ['--preserve-symlinks','--preserve-symlinks-main']),str(check)],work,env,35)
+                require(all((work/p).read_bytes()==data for p,data in projection.items()),'native oracle changed frozen projection')
+                return rc,out,err,why
+            finally:
+                for listener in listeners:listener.close()
+    finally:
+        if sid:a.FreeSid(sid)
+        if created:require(u.DeleteAppContainerProfile(name)==0,'temporary AppContainer profile cleanup could not be confirmed')

@@ -37,7 +37,9 @@ def capabilities():
                 local_file_exchange_enabled=git, guarded_projection=guard,
                 native_dispatch={"dot": False, "codex": False, "claude_code": False},
                 local_supervisor_trust_only=True, automatic_apply_to_user_checkout=False,
-                durable_host_observation_ledger=True, adaptive_task_entry=True)
+                durable_host_observation_ledger=True, adaptive_task_entry=True,
+                adaptive_candidate_preparation=True,
+                native_business_guard=("linux_probe_required" if sys.platform=="linux" else "windows_appcontainer_probe_required" if sys.platform=="win32" else "unavailable_fail_closed"))
 
 
 def main(argv=None):

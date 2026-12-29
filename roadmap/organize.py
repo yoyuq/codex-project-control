@@ -42,8 +42,9 @@ def slug(x):
     return re.sub('[^a-z0-9]+','-',x.lower()).strip('-')[:36]+'-'+short(x)[:8]
 
 def safe(p):
+    from .windows_paths import portable_name
     pos=PurePosixPath(p)
-    return (bool(pos.parts) and pos.as_posix()==p and not pos.is_absolute()
+    return (bool(pos.parts) and pos.as_posix()==p and not pos.is_absolute() and portable_name(p)
             and all(re.fullmatch(r'[A-Za-z0-9_.-]+',v) and v not in ('.','..')
                     and not v.startswith('.') and not (set(re.split(r'[_.-]',v.lower())) & DENY) for v in pos.parts))
 
@@ -51,12 +52,8 @@ def path_match(p,scopes):
     return any(p==s or p.startswith(s+'/') for s in scopes)
 
 def git(root,*args):
-    e={'PATH':os.environ.get('PATH','/usr/bin:/bin'),'HOME':'/nonexistent','GIT_CONFIG_NOSYSTEM':'1',
-       'GIT_CONFIG_GLOBAL':'/dev/null','GIT_NO_REPLACE_OBJECTS':'1','GIT_OPTIONAL_LOCKS':'0','GIT_ALLOW_PROTOCOL':'file'}
-    p=subprocess.run(['git','--no-optional-locks','-c','core.fsmonitor=false','-C',str(root),*args],env=e,
-                     capture_output=True,check=False,timeout=15)
-    require(p.returncode==0,'local Git evidence unavailable')
-    return p.stdout
+    from .requirement_intake import local_git
+    return local_git(root,*args)
 
 def head(root):
     p=git(root,'rev-parse','HEAD').decode().strip()

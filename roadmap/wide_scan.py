@@ -9,9 +9,10 @@ import os
 from pathlib import Path, PurePosixPath
 import signal
 import subprocess
+import sys
 
 from . import organize
-from .requirement_intake import local_git
+from .requirement_intake import local_git, local_git_env, local_git_executable
 
 
 MAX_TRACKED = 50_000
@@ -37,11 +38,8 @@ def deadline(seconds):
 
 
 def tree_bytes(repo, pin):
-    env = {'PATH': os.defpath, 'HOME': '/nonexistent', 'GIT_CONFIG_NOSYSTEM': '1',
-           'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_NO_REPLACE_OBJECTS': '1',
-           'GIT_OPTIONAL_LOCKS': '0', 'GIT_NO_LAZY_FETCH': '1', 'GIT_ALLOW_PROTOCOL': '',
-           'GIT_TERMINAL_PROMPT': '0'}
-    cmd = ['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(repo),
+    env = local_git_env()
+    cmd = [local_git_executable(), '--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', str(repo),
            'ls-tree', '-r', '-l', '-z', '--full-tree', pin]
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env) as p:
         try:
@@ -113,7 +111,7 @@ def collect(repo, pin):
     return inventory, report
 
 
-def main(argv=None):
+def main(argv=None, *, bounded_worker=False):
     parser = argparse.ArgumentParser(prog='cpc_run wide-scan', description=__doc__)
     parser.add_argument('--repo', required=True)
     parser.add_argument('--commit', required=True)
@@ -121,13 +119,32 @@ def main(argv=None):
     parser.add_argument('--byte-budget', type=int, default=16*1024*1024)
     parser.add_argument('--timeout', type=int, default=120)
     a = parser.parse_args(argv)
+    # Windows has no SIGALRM. An outer trusted CPC-only subprocess imposes
+    # the wall deadline, not an unbounded scan or repository-supplied command.
+    if os.name=='nt' and not bounded_worker:
+        if not 1 <= a.timeout <= 300:
+            print(json.dumps({'status':'wide_scan_rejected','reason':'wide scan timeout outside supported range','graph':None}))
+            return 2
+        child_argv=list(sys.argv[1:] if argv is None else argv)
+        code=("import sys;sys.path.insert(0,"+repr(str(Path(__file__).resolve().parents[1]))+
+              ");from roadmap.wide_scan import main;raise SystemExit(main(sys.argv[1:],bounded_worker=True))")
+        try:
+            proc=subprocess.run([sys.executable,'-I','-B','-c',code,*child_argv],capture_output=True,
+                                timeout=a.timeout,check=False)
+            if proc.returncode in (0,2) and proc.stdout:
+                json.loads(proc.stdout.decode('utf8'));print(proc.stdout.decode('utf8').strip());return proc.returncode
+        except (OSError,ValueError,subprocess.SubprocessError):
+            pass
+        print(json.dumps({'status':'wide_scan_rejected','reason':'local bounded scan timed out or failed',
+                          'graph':None,'dispatch_started':False,'write_admitted':False}));return 2
     graph, report = None, None
     budget = {'files': a.file_budget, 'blob_bytes': a.byte_budget, 'seconds': a.timeout}
     try:
-        organize.require(hasattr(signal, 'setitimer') and 1 <= a.file_budget <= MAX_FILES
+        organize.require((hasattr(signal, 'setitimer') or bounded_worker and os.name=='nt') and 1 <= a.file_budget <= MAX_FILES
                          and 1 <= a.byte_budget <= MAX_BYTES and 1 <= a.timeout <= 300,
                          'unsupported platform or wide scan budget outside supported range')
-        with deadline(a.timeout):
+        from contextlib import nullcontext
+        with (nullcontext() if bounded_worker and os.name=='nt' else deadline(a.timeout)):
             repo = Path(a.repo).resolve(strict=True)
             prepared, report = collect(repo, a.commit)
             if (not report['counts']['eligible_python'] or len(prepared.rows) > a.file_budget
