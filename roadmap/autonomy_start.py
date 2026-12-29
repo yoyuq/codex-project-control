@@ -8,11 +8,11 @@ import sys
 from .autonomy_outbox import Outbox
 from .autonomy_tick import planner_outcomes
 from .implementation_handoff import gitstr
-from .requirement_intake import encoded, packet, sha, local_git
+from .requirement_intake import encoded, packet_pages, sha, local_git
 from .semantic_plan import need
 
 
-def main(argv=None):
+def main(argv=None, *, task_context=None):
     p = argparse.ArgumentParser(description=__doc__)
     for key in ('repo','state','brief'):
         p.add_argument('--'+key,required=True)
@@ -67,16 +67,15 @@ def main(argv=None):
         with out.transaction():
             out.baseline(revision)
             _, _, nonce = out.current()
-            first = packet(repo, revision, context_brief, nonce, 1)
             evidence = state / 'intake'
             evidence.mkdir(mode=0o700)
             locations = []
-            for page in range(1, first['page_count']+1):
-                body = first if page == 1 else packet(repo,revision,context_brief,nonce,page)
-                path = evidence / f'{page}.json'
+            for body in packet_pages(repo,revision,context_brief,nonce):
+                path = evidence / f'{body["page"]}.json'
                 path.write_bytes(encoded(body)+b'\n')
                 locations.append(str(path))
             base = dict(repo=str(repo),brief=a.brief,intake=locations,source_tree=tree)
+            if task_context is not None:base["adaptive_task"]=task_context
             if repair: base["repair"]=repair
             if a.allow_bounded_candidates: base["allow_bounded_candidates"]=True
             out.conn.execute('CREATE TABLE pipeline (id INTEGER PRIMARY KEY CHECK(id=1), body BLOB NOT NULL)')

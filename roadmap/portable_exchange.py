@@ -92,6 +92,14 @@ def build_candidate(repo, state, job, replacement):
     text = replacement.decode("utf-8")
     need(not DENIED_TEXT.search(text), "possible sensitive content in candidate; review locally")
     ast.parse(text, filename=path)
+    return write_candidate_objects(repo,state,pin,tree,[(old,replacement)])
+
+
+def write_candidate_objects(repo,state,pin,tree,replacements):
+    """Internal Git plumbing; callers must independently validate every pinned path and replacement."""
+    need(replacements and len({old["path"] for old,_ in replacements})==len(replacements),
+         "duplicate or empty validated candidate paths")
+    need(gitstr(repo,"rev-parse",pin+"^{tree}")==tree,"portable source tree drifted")
     with tempfile.TemporaryDirectory(prefix="portable-index-", dir=state) as scratch:
         env = local_git_env() | {
             "GIT_INDEX_FILE": str(Path(scratch) / "index"),
@@ -109,13 +117,14 @@ def build_candidate(repo, state, job, replacement):
             need(proc.returncode == 0, "portable candidate Git plumbing failed")
             return proc.stdout.decode("ascii").strip()
 
-        blob = plumbing("hash-object", "-w", "--no-filters", "--stdin", data=replacement)
         plumbing("read-tree", pin)
-        index_row = f"{old['mode']} {blob}\t{path}\0".encode("ascii")
-        plumbing("update-index", "-z", "--index-info", data=index_row)
+        for old,replacement in sorted(replacements,key=lambda item:item[0]["path"]):
+            blob = plumbing("hash-object", "-w", "--no-filters", "--stdin", data=replacement)
+            index_row = f"{old['mode']} {blob}\t{old['path']}\0".encode("ascii")
+            plumbing("update-index", "-z", "--index-info", data=index_row)
         candidate_tree = plumbing("write-tree")
         candidate = plumbing("commit-tree", candidate_tree, "-p", pin, "-m", "CPC portable candidate")
-    return dict(commit=candidate, tree=candidate_tree, base=pin, base_tree=tree, changed_paths=[path])
+    return dict(commit=candidate, tree=candidate_tree, base=pin, base_tree=tree, changed_paths=sorted(old["path"] for old,_ in replacements))
 
 
 def receive(args, conn, ledger, state):

@@ -11,7 +11,7 @@ from .autonomy_outbox import Outbox, mark_project_owner
 from .autonomy_tick import planner_outcomes
 from .implementation_handoff import gitstr
 from .organize import safe
-from .requirement_intake import HEX, encoded, local_git, packet, sha
+from .requirement_intake import HEX, encoded, local_git, packet_pages, sha
 from .scoped_host import is_tag
 from .semantic_plan import need, strict_pairs
 
@@ -211,11 +211,9 @@ def init_revision_lane(project,path,brief,pin,tree,impact):
     try:
         with out.transaction():
             out.baseline(pin); _,_,nonce=out.current()
-            first=packet(project.repo,pin,brief,nonce,1)
             root=path/'intake';root.mkdir(mode=0o700);locations=[]
-            for page in range(1,first['page_count']+1):
-                p=root/(str(page)+'.json')
-                item=first if page==1 else packet(project.repo,pin,brief,nonce,page)
+            for item in packet_pages(project.repo,pin,brief,nonce):
+                p=root/(str(item['page'])+'.json')
                 p.write_bytes(encoded(item)+b'\n');locations.append(str(p))
             base=dict(repo=str(project.repo),brief=brief,intake=locations,source_tree=tree,contract_change=impact)
             flag=bounded(project)

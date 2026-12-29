@@ -43,7 +43,7 @@ def planner_block_valid(result):
          'invalid planner blocked explanation')
 
 
-def plan_valid(plan, repo, revision, allow_bounded_candidates=False):
+def plan_valid(plan, repo, revision, allow_bounded_candidates=False, approved_paths=None):
     need(as_fields(plan,'modules links tasks unknowns'), 'invalid planner shape')
     mods, links, tasks, unknown = [plan[k] for k in ('modules','links','tasks','unknowns')]
     need(all(type(x) is list for x in (mods,links,tasks,unknown)) and 0<len(mods)<=40 and 0<len(tasks)<=12
@@ -69,6 +69,7 @@ def plan_valid(plan, repo, revision, allow_bounded_candidates=False):
              and all(isinstance(x,str) for x in v['depends_on']), 'task must belong to a planned module')
         need(not bounded or len(v['paths']) == 1, 'bounded task requires one approved path')
         for file in v['paths']:
+            need(approved_paths is None or file in approved_paths, "task exceeds exact adaptive approved write scope")
             need(validpath(file) and prodpath(file) and file in tracked and any(
                 file == root or file.startswith(root.rstrip('/') + '/') for root in ownership[v['module']]),
                 'write proposal outside current production module')
@@ -130,6 +131,11 @@ def tick(out):
     response=out.observed_result(s['job'])
     if response is None:
         return s
+    if base.get('adaptive_task'):
+        # The wrapper stages bytes only. Every actual full consumption, even
+        # via the legacy CLI, rechecks the original frozen clean checkout.
+        from .task import exact_checkout
+        exact_checkout(repo,revision,base['source_tree'])
     r=response['result']
     bounded_enabled = base.get('allow_bounded_candidates') is True
     if phase=='planner':
@@ -138,7 +144,7 @@ def tick(out):
             if is_block:
                 planner_block_valid(r)
             else:
-                plan_valid(r,repo,revision,bounded_enabled)
+                plan_valid(r,repo,revision,bounded_enabled,base.get("adaptive_task",{}).get("approved_paths"))
         except (ValueError, TypeError, KeyError) as exc:
             failures=s.setdefault('planner_rejections',[])
             failure=dict(job=s['job'],receipt_id=sha(response),reason=str(exc))
@@ -220,6 +226,27 @@ def tick(out):
                                       worker_slot=s.get('worker_slot',0)))
         next_job(out,s)
     elif phase=='examiner':
+        # An adaptive task may require an actual pre-sealed oracle in addition
+        # to independent examiner judgment. Worker output cannot populate it.
+        oracle=base.get('adaptive_task',{}).get('oracle')
+        if oracle:
+            table=out.conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adaptive_oracle'").fetchone()
+            row=out.conn.execute('SELECT body FROM adaptive_oracle WHERE job=?',(s['job'],)).fetchone() if table else None
+            if row is None:return s
+            actual=json.loads(row[0]);need(actual['job_id']==s['job'] and actual['commit']==s['candidate_commit'] and
+                actual['tree']==s['candidate_tree'] and actual['oracle_sha256']==oracle['sha256'] and
+                actual['capability']==oracle['capability'] and actual['reason']!='guard_unavailable',
+                'adaptive oracle proof does not bind current examiner candidate')
+            required={x['id']:x['passed'] for x in actual['checks']}
+            if actual['passed']:
+                need(list(required)==oracle['checks'] and all(required.values()),'adaptive oracle checks drifted')
+            else:
+                need(r.get('decision')=='fail','failed presealed oracle cannot be overridden by examiner')
+                required|={k:False for k in oracle['checks'] if k not in required}
+            need(type(r.get('checks')) is list and all(type(x) is dict and type(x.get('id')) is str for x in r['checks']) and
+                len({x['id'] for x in r['checks']})==len(r['checks']) and
+                all(any(x.get('id')==k and x.get('passed') is v for x in r['checks']) for k,v in required.items()),
+                'independent examiner must include exact observed presealed oracle checks')
         need(as_fields(r,'decision candidate_commit candidate_tree evidence_id summary checks') and plain(r['summary'])
              and is_tag(r['evidence_id']) and r['decision'] in ('pass','fail')
              and (r['candidate_commit'],r['candidate_tree'])==(s['candidate_commit'],s['candidate_tree'])

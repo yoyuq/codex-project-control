@@ -90,6 +90,33 @@ def extract(path, oid, body):
             "anchors_omitted": len(nodes) - len(rows)}
 
 
+def read_blobs(repo, selected):
+    """One bounded Git stream for the already selected exact blob identities."""
+    if not selected:
+        return []
+    requested = [(oid, size) for _, oid, size in selected]
+    need(all(HEX.fullmatch(oid) and type(size) is int and 0 <= size <= MAX_BLOB
+             for oid,size in requested) and sum(size for _,size in requested) <= MAX_TOTAL_SOURCE_BYTES,
+         "invalid committed blob batch")
+    process = subprocess.run([local_git_executable(), "--no-optional-locks", "-c", "core.fsmonitor=false",
+                              "-C", str(repo), "cat-file", "--batch"], env=local_git_env(),
+                             input=b"".join(oid.encode("ascii")+b"\n" for oid,_ in requested),
+                             capture_output=True, check=False, timeout=30)
+    need(process.returncode == 0, "committed local Git blob batch unavailable")
+    raw=process.stdout; offset=0; result=[]
+    need(len(raw) <= sum(size for _,size in requested)+len(requested)*100,
+         "Git blob batch exceeds bound")
+    for oid,size in requested:
+        end=raw.find(b"\n",offset,offset+100)
+        need(end>=offset and raw[offset:end]==f"{oid} blob {size}".encode("ascii"),
+             "Git blob batch identity/size mismatch")
+        begin=end+1;end=begin+size
+        need(raw[end:end+1]==b"\n", "Git blob batch framing mismatch")
+        result.append(raw[begin:end]);offset=end+1
+    need(offset==len(raw), "unexpected Git blob batch trailer")
+    return result
+
+
 def collect(repo, commit, brief):
     need(HEX.fullmatch(commit), "full lowercase immutable commit required")
     reported = Path(local_git(repo, "rev-parse", "--show-toplevel").decode().strip())
@@ -129,15 +156,15 @@ def collect(repo, commit, brief):
 
     query = words(brief)
     candidates.sort(key=lambda x: (-len(query & words(x[0])), x[0]))
-    records, read_count, read_bytes = [], 0, 0
+    records, selected, read_bytes = [], [], 0
     for path, oid, size in candidates:
-        if read_count >= MAX_SOURCE_FILES or read_bytes + size > MAX_TOTAL_SOURCE_BYTES:
+        if len(selected) >= MAX_SOURCE_FILES or read_bytes + size > MAX_TOTAL_SOURCE_BYTES:
             totals["source_read_budget"] += 1
             gaps.append({"path": path, "blob": oid, "reason": "source_read_budget"})
             continue
-        read_count += 1
+        selected.append((path,oid,size))
         read_bytes += size
-        body = local_git(repo, "cat-file", "blob", oid)
+    for (path,oid,size),body in zip(selected,read_blobs(repo,selected),strict=True):
         need(len(body) == size, "Git evidence size mismatch")
         try:
             row = extract(path, oid, body)
@@ -180,27 +207,34 @@ def pages_for(rows):
     return pages + [active]
 
 
-def packet(repo, commit, brief, nonce, page):
+def packet_pages(repo, commit, brief, nonce):
     need(isinstance(brief, str) and bool(brief.strip()) and len(brief.encode("utf-8")) <= 8000
          and all(c.isprintable() or c in "\n\r\t" for c in brief), "brief must be non-empty plain text (max 8000 UTF-8 bytes)")
     need(re.fullmatch(NONCE, nonce), "invalid request nonce")
     repo = Path(repo).resolve(strict=True)
     manifest, sources = collect(repo, commit, brief)
     pages = pages_for(sources)
-    need(type(page) is int and 1 <= page <= len(pages), "evidence page out of range")
     id_payload = {"schema": SCHEMA, "commit": commit, "brief": brief, "nonce": nonce,
                   "inventory": manifest, "evidence_set_sha256": sha(sources)}
-    body = dict(**id_payload, request_id=sha(id_payload), page=page, page_count=len(pages),
-                next_page=page + 1 if page < len(pages) else None, evidence=pages[page - 1],
-                status="awaiting_reviewed_semantic_plan" if manifest["totals"].get("summarized_python")
-                else "blocked_no_admitted_python_source",
-                dispatch_started=False, write_admitted=False, plan=None, owner_assignments=[],
-                limitations=["Python structural summaries only", "Evidence ordering is heuristic",
-                             "Excluded, unparsed and budget-limited evidence remains unknown",
-                             "Page receipt is integrity binding, not authorization or independent attestation"])
-    out = dict(**body, packet_id=sha(body))
-    need(len(encoded(out)) <= MAX_PACKET_BYTES, "packet exceeds cap")
-    return out
+    for page in range(1,len(pages)+1):
+        body = dict(**id_payload, request_id=sha(id_payload), page=page, page_count=len(pages),
+                    next_page=page + 1 if page < len(pages) else None, evidence=pages[page - 1],
+                    status="awaiting_reviewed_semantic_plan" if manifest["totals"].get("summarized_python")
+                    else "blocked_no_admitted_python_source",
+                    dispatch_started=False, write_admitted=False, plan=None, owner_assignments=[],
+                    limitations=["Python structural summaries only", "Evidence ordering is heuristic",
+                                 "Excluded, unparsed and budget-limited evidence remains unknown",
+                                 "Page receipt is integrity binding, not authorization or independent attestation"])
+        out = dict(**body, packet_id=sha(body))
+        need(len(encoded(out)) <= MAX_PACKET_BYTES, "packet exceeds cap")
+        yield out
+
+
+def packet(repo, commit, brief, nonce, page):
+    need(type(page) is int and page >= 1, "evidence page out of range")
+    for value in packet_pages(repo,commit,brief,nonce):
+        if value["page"] == page:return value
+    raise ValueError("evidence page out of range")
 
 
 def load_small(path):
@@ -224,20 +258,17 @@ def gate_candidate(repo, supplied, proposal, review):
          "evidence pages belong to different requests")
     per_page = {p["page"]: p for p in supplied}
     need(len(per_page) == len(supplied), "duplicate evidence page")
-    # Rebuild one committed evidence set, not one Git scan per submitted page.
-    first_page = verify_packet(repo, first)
-    manifest, sources = collect(Path(repo).resolve(strict=True), first["commit"], first["brief"])
-    fresh = pages_for(sources)
-    need(manifest == first_page["inventory"] and sha(sources) == first_page["evidence_set_sha256"],
-         "evidence set changed")
+    # One committed snapshot for every supplied page; preserve v1 wire bytes.
+    need(all(type(n) is int and n >= 1 for n in per_page), "evidence page out of range")
+    fresh = {p["page"]:p for p in packet_pages(repo,first["commit"],first["brief"],first["nonce"])
+             if p["page"] in per_page}
+    first_page=fresh.get(first["page"])
+    need(first_page is not None and len(fresh)==len(per_page), "evidence page out of range")
     bound = {}
     for n, page in per_page.items():
-        need(type(n) is int and 1 <= n <= len(fresh), "evidence page out of range")
-        entry = {k: v for k, v in first_page.items() if k != "packet_id"}
-        entry.update(page=n, next_page=n + 1 if n < len(fresh) else None, evidence=fresh[n - 1])
-        need(encoded(page) == encoded(dict(**entry, packet_id=sha(entry))), "packet or pinned evidence mismatch")
+        need(encoded(page) == encoded(fresh[n]), "packet or pinned evidence mismatch")
         bound.update({a["anchor"]: {"path": row["path"], "blob": row["blob"], "line": a["line"]}
-                      for row in fresh[n - 1] if "anchors" in row for a in row["anchors"]})
+                      for row in fresh[n]["evidence"] if "anchors" in row for a in row["anchors"]})
     ids = [per_page[n]["packet_id"] for n in sorted(per_page)]
     need(set(proposal) == {"request_id", "packet_ids", "decision", "anchors", "reason"}
          and proposal["request_id"] == first_page["request_id"] and proposal["packet_ids"] == ids,

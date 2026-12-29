@@ -37,7 +37,7 @@ def capabilities():
                 local_file_exchange_enabled=git, guarded_projection=guard,
                 native_dispatch={"dot": False, "codex": False, "claude_code": False},
                 local_supervisor_trust_only=True, automatic_apply_to_user_checkout=False,
-                durable_host_observation_ledger=True)
+                durable_host_observation_ledger=True, adaptive_task_entry=True)
 
 
 def main(argv=None):
@@ -48,6 +48,7 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args in (["--help"], ["-h"]):
         print("CPC portable workflow\n"
+              "  task                           adaptive task entry with scoped capability selection\n"
               "  capabilities                  inspect prerequisites and real Linux guard probe\n"
               "  intake / intake-check / intake-gate / wide-scan\n"
               "  implementation-*               reviewed admission, guarded apply, and settlement\n"
@@ -63,6 +64,9 @@ def main(argv=None):
     if args == ["capabilities"]:
         print(json.dumps(capabilities(), sort_keys=True))
         return 0
+    if args[0] == 'task':
+        from .task import main as task
+        return task(args[1:])
     if args[0] == 'paradigm':
         from .portable_paradigm import main as paradigm
         return paradigm(args[1:])
