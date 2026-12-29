@@ -6,6 +6,7 @@ from importlib.util import resolve_name
 import json
 from pathlib import Path, PurePosixPath
 import re
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -199,8 +200,11 @@ def launch(a):
              base_request_id=old["request_id"], parent_review_id=old["review_id"], feedback=review["reason"],
              context=read_context(repo, packets[0]["commit"], initial),
              audit=[{"event": "parent_blocked", "review_id": old["review_id"], "proposal_id": old["proposal_id"]}])
-    state.mkdir()
-    with sqlite3.connect(state / "revision.db") as db:
+    try:
+        state.mkdir()
+    except FileExistsError as exc:
+        raise ValueError("revision state already exists") from exc
+    with closing(sqlite3.connect(state / "revision.db")) as db, db:
         db.execute("CREATE TABLE lifecycle (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
         save_state(db, d)
     return envelope(d)
@@ -209,7 +213,7 @@ def launch(a):
 def transition(a):
     path = Path(a.state) / "revision.db"
     need(path.is_file(), "revision state not found")
-    with sqlite3.connect(path, timeout=10) as db:
+    with closing(sqlite3.connect(path, timeout=10)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         d = read_state(db)
         if a.action == "intake-revision-status":

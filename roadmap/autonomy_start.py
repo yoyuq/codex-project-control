@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import sys
 
@@ -34,7 +35,7 @@ def main(argv=None, *, task_context=None):
                  'repair needs bounded independent business feedback')
             prior=Path(a.repair_from).resolve(strict=True)
             prevdb=prior/'autonomy.sqlite'; need(prevdb.is_file(),'missing original pipeline')
-            with sqlite3.connect(prevdb.as_uri()+'?mode=ro',uri=True) as old:
+            with closing(sqlite3.connect(prevdb.as_uri()+'?mode=ro',uri=True)) as old, old:
                 prev=json.loads(old.execute('SELECT body FROM pipeline WHERE id=1').fetchone()[0])
             need(prev['phase']=='blocked' and prev.get('acceptance',{}).get('decision')=='fail'
                  and prev['base']['repo']==str(repo) and a.brief==prev['base']['brief'],
@@ -63,26 +64,27 @@ def main(argv=None, *, task_context=None):
             revision=gitstr(repo,'rev-parse','HEAD^{commit}')
             tree=gitstr(repo,'rev-parse','HEAD^{tree}')
         context_brief=a.brief + ('\n业务验收复盘：'+a.public_feedback if repair else '')
-        out = Outbox(state,create=True)
-        with out.transaction():
-            out.baseline(revision)
-            _, _, nonce = out.current()
-            evidence = state / 'intake'
-            evidence.mkdir(mode=0o700)
-            locations = []
-            for body in packet_pages(repo,revision,context_brief,nonce):
-                path = evidence / f'{body["page"]}.json'
-                path.write_bytes(encoded(body)+b'\n')
-                locations.append(str(path))
-            base = dict(repo=str(repo),brief=a.brief,intake=locations,source_tree=tree)
-            if task_context is not None:base["adaptive_task"]=task_context
-            if repair: base["repair"]=repair
-            if a.allow_bounded_candidates: base["allow_bounded_candidates"]=True
-            out.conn.execute('CREATE TABLE pipeline (id INTEGER PRIMARY KEY CHECK(id=1), body BLOB NOT NULL)')
-            stage = out.issue(role='planner',kind='blind_requirement_plan',payload=base | dict(planner_outcomes=planner_outcomes(a.allow_bounded_candidates)),logical='planner')
-            out.conn.execute('INSERT INTO pipeline VALUES (1,?)',(encoded(dict(phase='planner',base=base,job=stage['job_id'],provenance=provenance)),))
-        out.publish_pending()
-        print(json.dumps(dict(phase='planner',job_id=stage['job_id'],commit=revision,tree=tree,intake_pages=len(locations))))
-        return 0
+        out=Outbox(state,create=True)
+        with closing(out):
+            with out.transaction():
+                out.baseline(revision)
+                _, _, nonce = out.current()
+                evidence = state / 'intake'
+                evidence.mkdir(mode=0o700)
+                locations = []
+                for body in packet_pages(repo,revision,context_brief,nonce):
+                    path = evidence / f'{body["page"]}.json'
+                    path.write_bytes(encoded(body)+b'\n')
+                    locations.append(str(path))
+                base = dict(repo=str(repo),brief=a.brief,intake=locations,source_tree=tree)
+                if task_context is not None:base["adaptive_task"]=task_context
+                if repair: base["repair"]=repair
+                if a.allow_bounded_candidates: base["allow_bounded_candidates"]=True
+                out.conn.execute('CREATE TABLE pipeline (id INTEGER PRIMARY KEY CHECK(id=1), body BLOB NOT NULL)')
+                stage = out.issue(role='planner',kind='blind_requirement_plan',payload=base | dict(planner_outcomes=planner_outcomes(a.allow_bounded_candidates)),logical='planner')
+                out.conn.execute('INSERT INTO pipeline VALUES (1,?)',(encoded(dict(phase='planner',base=base,job=stage['job_id'],provenance=provenance)),))
+            out.publish_pending()
+            print(json.dumps(dict(phase='planner',job_id=stage['job_id'],commit=revision,tree=tree,intake_pages=len(locations))))
+            return 0
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error) as exc:
         p.exit(2,f'CPC autonomy intake rejected: {exc}\n')

@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 import sqlite3
 import subprocess
 import unittest
@@ -19,7 +20,7 @@ class ProjectPendingInterrupt(unittest.TestCase):
         self.reason='Independently observed interrupted host, no accepted receipt'
 
     def query(self,db,sql,*args):
-        with sqlite3.connect(db) as conn:return conn.execute(sql,args).fetchall()
+        with closing(sqlite3.connect(db)) as conn, conn:return conn.execute(sql,args).fetchall()
 
     def childq(self,sql,*args):
         return self.query(self.path/'autonomy.sqlite',sql,*args)

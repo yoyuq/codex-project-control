@@ -3,6 +3,7 @@ import base64
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -101,7 +102,7 @@ class Flow(unittest.TestCase):
                    candidate_tree=p["candidate_tree"],evidence_id="fixture-independent",summary="Observed exact fixture content",
                    checks=[dict(id="value",passed=True)]))
         self.assertEqual(self.tick()["phase"],"accepted")
-        with sqlite3.connect(self.state/"autonomy.sqlite") as c:
+        with closing(sqlite3.connect(self.state/"autonomy.sqlite")) as c, c:
             s=json.loads(c.execute("SELECT body FROM pipeline").fetchone()[0])
         self.assertEqual(s["done"][0]["result_mode"],MODE)
         self.assertFalse(s["done"][0]["bounded_result"]["guarded_apply_admitted"])

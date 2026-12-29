@@ -3,6 +3,7 @@ import hashlib
 import sys
 import json
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import subprocess
 import unittest
@@ -27,7 +28,7 @@ class ProjectReexamination(unittest.TestCase):
         self.evidence_file.write_bytes(self.evidence)
 
     def query(self,db,sql,*args):
-        with sqlite3.connect(db) as conn:
+        with closing(sqlite3.connect(db)) as conn, conn:
             return conn.execute(sql,args).fetchall()
 
     def childq(self,sql,*args):

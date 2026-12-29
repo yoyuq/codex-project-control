@@ -1,4 +1,5 @@
 """Pinned read-only work offers over a trusted external host relay."""
+from contextlib import closing
 import argparse, json, re, secrets, sqlite3, subprocess, sys
 from pathlib import Path
 from .requirement_intake import encoded, gate_candidate, load_small, sha
@@ -39,7 +40,7 @@ def launch(a):
         d["cards"][ident]=task
         audit(d,"offer_created",card_id=ident,offer_id=open_offer(task,d)["offer_id"])
     state.mkdir()
-    with sqlite3.connect(state/"scope.db") as conn:
+    with closing(sqlite3.connect(state/"scope.db")) as conn, conn:
         conn.execute("CREATE TABLE scope_state (id INTEGER PRIMARY KEY, body TEXT NOT NULL)")
         write_state(conn,d)
     return {"status":"awaiting_host_claims","cards":[open_offer(x,d) for x in d["cards"].values()],"write_admitted":False,"dispatch_started":False,"identity_source":SOURCE}
@@ -86,7 +87,7 @@ def receive(a,d):
 def advance(a):
     dbpath=Path(a.state)/"scope.db"
     need(dbpath.is_file(),"host handoff state not found")
-    with sqlite3.connect(dbpath,timeout=10) as db:
+    with closing(sqlite3.connect(dbpath,timeout=10)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         row=db.execute("SELECT body FROM scope_state WHERE id=1").fetchone()
         need(row is not None,"invalid host handoff ledger")

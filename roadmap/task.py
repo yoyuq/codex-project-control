@@ -344,10 +344,11 @@ def verify_full(root,s,a):
     from .autonomy_outbox import Outbox
     from .task_capabilities import oracle_runner,scope_blob,decode_blob
     from .implementation_handoff import gitstr
-    out=Outbox(root/'full');oracle=req['oracle'];odata=base64.b64decode(oracle['value_b64'],validate=True)
-    need(rawsha(odata)==oracle['sha256'],'oracle evidence drifted')
-    commit,tree=p['candidate_commit'],p['candidate_tree'];need(gitstr(repo,'rev-parse',commit+'^{tree}')==tree,'full candidate tree drifted')
+    out=Outbox(root/'full')
     try:
+        oracle=req['oracle'];odata=base64.b64decode(oracle['value_b64'],validate=True)
+        need(rawsha(odata)==oracle['sha256'],'oracle evidence drifted')
+        commit,tree=p['candidate_commit'],p['candidate_tree'];need(gitstr(repo,'rev-parse',commit+'^{tree}')==tree,'full candidate tree drifted')
         # The inner lock spans the actual verifier to prevent interruption or
         # direct legacy tick consuming a stale examiner result during execution.
         with out.transaction():

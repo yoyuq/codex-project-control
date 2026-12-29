@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -18,13 +19,13 @@ class HostLedger(unittest.TestCase):
         self.repo=self.root/'repo';self.repo.mkdir()
         (self.repo/'alpha.py').write_text('def a(): return 1\n')
         (self.repo/'beta.py').write_text('def b(): return 2\n')
-        self.git('init','-q');self.git('add','-A')
+        self.git('init','-q','--template=');self.git('config','--local','core.autocrlf','false');self.git('add','-A')
         self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','base')
         self.pin=self.git('rev-parse','HEAD')
         self.state=self.root/'state'
 
     def git(self,*args):
-        return subprocess.check_output(['git','-C',str(self.repo),*args],text=True).strip()
+        return subprocess.check_output(['git','-C',str(self.repo),*args],text=True,env=dict(os.environ,GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)).strip()
 
     def argv(self,cmd,op,*args,state=None):
         return [sys.executable,'-B',str(CPC),cmd,op,'--state',str(state or self.state),*map(str,args)]
@@ -176,7 +177,7 @@ class HostLedger(unittest.TestCase):
         a=self.init()['alpha']
         # Simulate a crash after a normal child commit but before project row
         # reconciliation. This fixture only changes a test DB; host status does not repair it.
-        with sqlite3.connect(self.state/'project.sqlite') as conn:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as conn, conn:
             raw=conn.execute("SELECT body FROM lanes WHERE id='alpha'").fetchone()[0]
             view=json.loads(raw);view['job']='a'*64
             conn.execute("UPDATE lanes SET body=? WHERE id='alpha'",(json.dumps(view),))
@@ -268,7 +269,7 @@ class HostLedger(unittest.TestCase):
         from roadmap import autonomy_host as module
         from types import SimpleNamespace
         a=self.init()['alpha'];binding=self.bind(a,'long-running')['metadata'];v=self.statuses()['alpha']
-        with sqlite3.connect(self.state/'project.sqlite') as conn:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as conn, conn:
             for seq in range(130):
                 arg=SimpleNamespace(lane='alpha',job=a['job']['job_id'],role=a['job']['role'],
                      revision=a['job']['revision'],epoch=a['job']['epoch'],binding_id=binding['binding_id'],

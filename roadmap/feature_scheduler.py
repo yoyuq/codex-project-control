@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -145,7 +146,7 @@ def run(a):
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if a.publish and (not a.scope or a.publish.exists() or a.publish.resolve().is_relative_to(source) or not a.publish.resolve().is_relative_to(root.parent)):
             raise ValueError('publish requires scan scopes and a fresh sibling output directory')
-        with sqlite3.connect(root/'scheduler.db') as db:
+        with closing(sqlite3.connect(root/'scheduler.db')) as db, db:
             db.row_factory=sqlite3.Row
             db.executescript("""
             CREATE TABLE IF NOT EXISTS attempts(job TEXT, fingerprint TEXT,ticket TEXT PRIMARY KEY,

@@ -133,9 +133,9 @@ def apply_projection(state, d, plan, role="provider"):
     need(watch_files(root, expect), "fixed pristine validation failed; no apply")
     after_expect = expect | {d["approved_path"]: digest(base64.b64decode(after["content_b64"], validate=True))}
     guard = Ledger(state / f"{role}_guard.db")
-    slot = f"{role}_apply"; revision = d["source_commit"]; attempt = d["offer_id"]
-    binding = guard.binding(role, attempt, revision)
     try:
+        slot = f"{role}_apply"; revision = d["source_commit"]; attempt = d["offer_id"]
+        binding = guard.binding(role, attempt, revision)
         need(guard.reserve(slot, role, attempt, revision), "provider guard lease already reserved")
         use_stdin = type(wire) is bytes
         argv = [STDIN_SCRIPT, d["approved_path"], digest(wire), str(MAX_GUARDED_INPUT)] if use_stdin else [WRITE_SCRIPT, wire]

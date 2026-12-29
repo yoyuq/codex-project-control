@@ -57,10 +57,18 @@ def run_private(root, allowed, argv, *, timeout=30, input_bytes=None):
 class Ledger:
     """Supervisor only. Store outside worker-visible mounts; never trust worker claims."""
     def __init__(self, path):
-        self.db = sqlite3.connect(path, isolation_level=None)
-        self.db.execute("""CREATE TABLE IF NOT EXISTS receipts(
-            slot TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL,
-            evidence TEXT)""")
+        self.db=None
+        try:
+            self.db = sqlite3.connect(path, isolation_level=None)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS receipts(
+                slot TEXT PRIMARY KEY, binding TEXT NOT NULL, state TEXT NOT NULL,
+                evidence TEXT)""")
+        except BaseException:
+            if self.db is not None:self.close()
+            raise
+
+    def close(self):
+        self.db.close()
 
     @staticmethod
     def binding(role, attempt, revision):

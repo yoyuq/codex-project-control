@@ -48,20 +48,20 @@ def worker(folder,q):
             if len(wire)>48000:
                 raise ValueError('guarded worker payload exceeds limit')
             intent=Ledger(folder/'guard.db')
-            slot=q['job']; role=q['role']; revision=q['dependency_commit']; attempt=q['ticket']
-            binding=Ledger.binding(role,attempt,revision)
-            if not intent.reserve(slot,role,attempt,revision):
-                raise ValueError('guard lease already reserved')
-            # Index bytes were computed above by the trusted supervisor; only the
-            # leased per-file bind mounts permit in-place checkout writes.
-            script=("import base64,json,pathlib,sys; "
-                    "[(pathlib.Path(k).write_bytes(base64.b64decode(v))) "
-                    "for k,v in json.loads(sys.argv[1]).items()]")
-            argv=['/usr/bin/python3','-I','-c',script,wire]
-            def validate(result):
-                check=subprocess.run(['git','diff','--quiet','--'],cwd=checkout,env=env,check=False)
-                return hashlib.sha256(wire.encode()).hexdigest() if check.returncode==0 else None
             try:
+                slot=q['job']; role=q['role']; revision=q['dependency_commit']; attempt=q['ticket']
+                binding=Ledger.binding(role,attempt,revision)
+                if not intent.reserve(slot,role,attempt,revision):
+                    raise ValueError('guard lease already reserved')
+                # Index bytes were computed above by the trusted supervisor; only the
+                # leased per-file bind mounts permit in-place checkout writes.
+                script=("import base64,json,pathlib,sys; "
+                        "[(pathlib.Path(k).write_bytes(base64.b64decode(v))) "
+                        "for k,v in json.loads(sys.argv[1]).items()]")
+                argv=['/usr/bin/python3','-I','-c',script,wire]
+                def validate(result):
+                    check=subprocess.run(['git','diff','--quiet','--'],cwd=checkout,env=env,check=False)
+                    return hashlib.sha256(wire.encode()).hexdigest() if check.returncode==0 else None
                 if not execute_lease(intent,slot=slot,role=role,attempt=attempt,revision=revision,
                                      checkout=checkout,allowed=q['paths'],argv=argv,validate=validate,
                                      timeout=18) or not intent.accepted(slot,binding):

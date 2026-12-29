@@ -67,3 +67,23 @@ For disposable test repositories, explicitly set repository-local line ending
 policy. CPC intentionally excludes global Git configuration; fixture-specific
 Git configuration must match that policy. Never change the original repo to
 bypass its dirty-checkout gate.
+
+### RC4 portable controller resource lifetime
+
+A SQLite connection's Python context manager commits/rolls back a transaction
+but does not close the connection. Controller owners now close explicitly on
+normal return, error and timeout, including failures after a constructor has
+opened its database. Short-lived connections use a closing scope around their
+transaction context. Tests retain owner and connection references and verify
+both rejected post-close access and immediate file rename, with commit and
+rollback results separate. These changes do not alter approved role, scope,
+candidate admissions, or AppContainer/Job and legacy Linux-only protected
+write guards.
+
+Cross-platform fixtures declare local Git EOL behavior, construct real Git
+index executable and symbolic-link modes, and assert the committed object
+modes before testing rejection or protected discovery. A Git tree mode test
+does not require an OS symlink privilege. Tests of actual filesystem symlink
+semantics still skip only if creation fails for a known capability limitation.
+State-directory duplicate creation remains atomic; FileExistsError is mapped
+to a stable contract message rather than relying on the host OS language.

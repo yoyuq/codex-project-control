@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -221,7 +222,7 @@ def main(argv=None):
         state = Path(args.state).resolve(strict=True)
         db = state / "admission.db"
         need(db.is_file(), "no established implementation ledger")
-        with sqlite3.connect(db, timeout=5) as conn:
+        with closing(sqlite3.connect(db, timeout=5)) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT body FROM ledger WHERE id=1").fetchone()
             need(row, "invalid implementation ledger")

@@ -39,32 +39,40 @@ class Project:
     def __init__(self,state,repo=None,allow_bounded=False):
         self.state=Path(state).resolve()
         self.db=self.state/'project.sqlite'
-        if repo is not None:
-            repo=Path(repo).resolve(strict=True)
-            need(not self.state.is_relative_to(repo) and not repo.is_relative_to(self.state),'project state overlaps source')
-            reported = Path(local_git(repo,'rev-parse','--show-toplevel').decode('utf-8').strip())
-            need(reported.is_absolute() and reported.samefile(repo),'exact Git root required')
-            pin=gitstr(repo,'rev-parse','HEAD^{commit}');tree=gitstr(repo,'rev-parse',pin+'^{tree}')
-            need(not local_git(repo,'status','--porcelain','--untracked-files=all'),
-                 'project needs a clean disposable checkout (the isolated Git view ignores global core.autocrlf; configure the disposable copy explicitly if needed)')
-            self.state.mkdir(mode=0o700)
-            (self.state/'lanes').mkdir(mode=0o700)
-            self.conn=sqlite3.connect(self.db,timeout=60,isolation_level=None)
-            self.conn.executescript('''
-            CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1),repo TEXT,base TEXT,tree TEXT);
-            CREATE TABLE lanes(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,brief TEXT,digest TEXT, phase TEXT,body BLOB);
-            CREATE TABLE journal(seq INTEGER PRIMARY KEY,lane TEXT,event TEXT,body BLOB);
-            ''')
-            self.conn.execute('INSERT INTO meta VALUES(1,?,?,?)',(str(repo),pin,tree))
-        else:
-            need(self.db.is_file(),'no established project ledger')
-            self.conn=sqlite3.connect(self.db,timeout=60,isolation_level=None)
-        row=self.conn.execute('SELECT repo,base,tree FROM meta WHERE id=1').fetchone()
-        need(row,'project startup incomplete')
-        self.repo=Path(row[0]);self.pin=row[1];self.tree=row[2]
-        selective.table(self)
-        if repo is not None and allow_bounded:
-            self.conn.execute('INSERT INTO project_options VALUES(1,1)')
+        self.conn=None
+        try:
+            if repo is not None:
+                repo=Path(repo).resolve(strict=True)
+                need(not self.state.is_relative_to(repo) and not repo.is_relative_to(self.state),'project state overlaps source')
+                reported = Path(local_git(repo,'rev-parse','--show-toplevel').decode('utf-8').strip())
+                need(reported.is_absolute() and reported.samefile(repo),'exact Git root required')
+                pin=gitstr(repo,'rev-parse','HEAD^{commit}');tree=gitstr(repo,'rev-parse',pin+'^{tree}')
+                need(not local_git(repo,'status','--porcelain','--untracked-files=all'),
+                     'project needs a clean disposable checkout (the isolated Git view ignores global core.autocrlf; configure the disposable copy explicitly if needed)')
+                self.state.mkdir(mode=0o700)
+                (self.state/'lanes').mkdir(mode=0o700)
+                self.conn=sqlite3.connect(self.db,timeout=60,isolation_level=None)
+                self.conn.executescript('''
+                CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1),repo TEXT,base TEXT,tree TEXT);
+                CREATE TABLE lanes(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,brief TEXT,digest TEXT, phase TEXT,body BLOB);
+                CREATE TABLE journal(seq INTEGER PRIMARY KEY,lane TEXT,event TEXT,body BLOB);
+                ''')
+                self.conn.execute('INSERT INTO meta VALUES(1,?,?,?)',(str(repo),pin,tree))
+            else:
+                need(self.db.is_file(),'no established project ledger')
+                self.conn=sqlite3.connect(self.db,timeout=60,isolation_level=None)
+            row=self.conn.execute('SELECT repo,base,tree FROM meta WHERE id=1').fetchone()
+            need(row,'project startup incomplete')
+            self.repo=Path(row[0]);self.pin=row[1];self.tree=row[2]
+            selective.table(self)
+            if repo is not None and allow_bounded:
+                self.conn.execute('INSERT INTO project_options VALUES(1,1)')
+        except BaseException:
+            if self.conn is not None:self.close()
+            raise
+
+    def close(self):
+        self.conn.close()
 
     @contextmanager
     def transaction(self):

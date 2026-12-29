@@ -1,4 +1,5 @@
 """Reviewed semantic plans → guarded persistent workers → checked module snapshot."""
+from contextlib import closing
 import argparse, hashlib, html, json, os, re, shutil, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 from .feature_execute import decide
@@ -31,7 +32,7 @@ def convert(root, req, outcome):
     return dict(source_commit=pin,status="admitted_proposal_not_executed",plan_id=outcome["proposal_id"],cards=cards,handoff=h)
 
 def audit(state):
-    with sqlite3.connect(state/"scheduler.db",timeout=10) as db:
+    with closing(sqlite3.connect(state/"scheduler.db",timeout=10)) as db, db:
         db.row_factory=sqlite3.Row
         return [dict(r) for r in db.execute("SELECT * FROM audit ORDER BY seq")]
 

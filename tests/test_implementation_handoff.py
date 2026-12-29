@@ -1,6 +1,7 @@
 """Actual CLI fixture: scoped host attestations do not apply target changes."""
 import base64
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -26,7 +27,8 @@ class ImplementationPreflight(unittest.TestCase):
         self.consumer = "demo/consumer.py"
         self.test_provider = "tests/test_provider.py"
         self.test_consumer = "tests/test_consumer.py"
-        self.git("init", "-q")
+        self.git("init", "-q", "--template=")
+        self.git("config", "--local", "core.autocrlf", "false")
         for path, data in {
             self.provider: "def provide(): return 1\n",
             self.consumer: "from .provider import provide\ndef use(): return provide()\n",
@@ -35,7 +37,7 @@ class ImplementationPreflight(unittest.TestCase):
             "demo/private.py": "def internal_only(): return 59\n",
             "demo/unapproved.py": "def unrelated(): return 42\n",
         }.items():
-            (self.repo / path).write_text(data)
+            (self.repo / path).write_bytes(data.encode("utf8"))
         self.commit("fixture base")
         self.pin = self.git("rev-parse", "HEAD")
         self.tree = self.git("rev-parse", "HEAD^{tree}")
@@ -72,10 +74,13 @@ class ImplementationPreflight(unittest.TestCase):
         self.state = self.base / "state"
 
     def git(self, *args):
-        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True).strip()
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True,env=dict(os.environ,GIT_CONFIG_NOSYSTEM="1",GIT_CONFIG_GLOBAL=os.devnull)).strip()
 
-    def commit(self, name):
+    def commit(self, name, *, executable=None):
         self.git("add", "--all")
+        if executable:
+            self.git("update-index", "--chmod=+x", "--", executable)
+            self.assertTrue(self.git("ls-files", "-s", "--", executable).startswith("100755 "))
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", name)
 
     def save(self, name, obj):
@@ -107,10 +112,10 @@ class ImplementationPreflight(unittest.TestCase):
             (self.repo / "demo/unapproved.py").write_text("SENTINEL = True\n")
             self.commit("unrelated parent")
         for path, body in changes.items():
-            (self.repo / path).write_text(body)
+            (self.repo / path).write_bytes(body.encode("utf8"))
+        self.commit("fixture worker artifact",executable=self.provider if chmod else None)
         if chmod:
-            (self.repo / self.provider).chmod(0o755)
-        self.commit("fixture worker artifact")
+            self.assertTrue(self.git("ls-tree","HEAD","--",self.provider).startswith("100755 "))
         oid, tree = self.git("rev-parse", "HEAD", "HEAD^{tree}").splitlines()
         self.git("reset", "-q", "--hard", self.pin)
         return dict(commit=oid, tree=tree, base=self.pin, base_tree=self.tree,

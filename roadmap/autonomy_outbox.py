@@ -50,18 +50,26 @@ class Outbox:
         need(create or db.is_file(), 'no established autonomy run')
         if create:
             self.root.mkdir(mode=0o700)
-        self.conn = sqlite3.connect(db, timeout=10, isolation_level=None)
-        if create:
-            self.conn.executescript('''
-            CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT, epoch INTEGER, nonce TEXT);
-            CREATE TABLE jobs(
-                job TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, record BLOB NOT NULL,
-                epoch INTEGER NOT NULL, status TEXT NOT NULL, result BLOB);
-            CREATE TABLE audit(seq INTEGER PRIMARY KEY, event TEXT, item TEXT, detail TEXT);
-            ''')
-            for role in ROLES:
-                for area in ('in', 'out'):
-                    (self.root / 'exchange' / role / area).mkdir(parents=True, mode=0o700)
+        self.conn=None
+        try:
+            self.conn = sqlite3.connect(db, timeout=10, isolation_level=None)
+            if create:
+                self.conn.executescript('''
+                CREATE TABLE meta(id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT, epoch INTEGER, nonce TEXT);
+                CREATE TABLE jobs(
+                    job TEXT PRIMARY KEY, key TEXT NOT NULL UNIQUE, record BLOB NOT NULL,
+                    epoch INTEGER NOT NULL, status TEXT NOT NULL, result BLOB);
+                CREATE TABLE audit(seq INTEGER PRIMARY KEY, event TEXT, item TEXT, detail TEXT);
+                ''')
+                for role in ROLES:
+                    for area in ('in', 'out'):
+                        (self.root / 'exchange' / role / area).mkdir(parents=True, mode=0o700)
+        except BaseException:
+            if self.conn is not None:self.close()
+            raise
+
+    def close(self):
+        self.conn.close()
 
     @contextmanager
     def transaction(self):

@@ -13,6 +13,7 @@ class Intake(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.root = Path(cls.tmp.name)
         cls.repo = cls.root / "subject"
         cls.repo.mkdir()
@@ -23,7 +24,6 @@ class Intake(unittest.TestCase):
         (cls.repo / "tests").mkdir()
         (cls.repo / "tests" / "excluded.py").write_text("raise Exception('not for discovery')\n")
         (cls.repo / "private.py").write_text("def denied_anchor(): return 2\n")
-        (cls.repo / "code" / "bridge.py").symlink_to("../private.py")
         (cls.repo / "code" / "oversize.py").write_text("#" + ("z" * 97000))
         (cls.repo / "code" / "parse.py").write_text("def ?\n")
         (cls.repo / "code" / "opaque.js").write_text("throw new Error()")
@@ -32,6 +32,12 @@ class Intake(unittest.TestCase):
             (cls.repo / "code" / f"part_{i:03}.py").write_text(
                 f"def function_{i:03}():\n return calculation('do-not-echo-value')\n")
         git("add", ".")
+        # Intake observes committed Git objects, so create the genuine 120000
+        # object in the index without depending on host symlink privileges.
+        symlink_blob=subprocess.check_output(["git","-C",str(cls.repo),"hash-object","-w","--stdin"],input=b"../private.py").decode("ascii").strip()
+        git("update-index","--add","--cacheinfo","120000,"+symlink_blob+",code/bridge.py")
+        assert git("ls-files","-s","--","code/bridge.py").startswith("120000 ")
+
         git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
         cls.pin = git("rev-parse", "HEAD").strip()
         # Only committed object bytes may be observed.
@@ -44,7 +50,7 @@ class Intake(unittest.TestCase):
 
     def cli(self, mode, *args, rc=0):
         r = subprocess.run([sys.executable, "-B", "-m", "roadmap.cpc_run", mode, "--repo", str(self.repo), *args],
-                           capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                           capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         self.assertEqual(r.returncode, rc, r.stderr)
         return (json.loads(r.stdout) if r.stdout else r.stderr)
 

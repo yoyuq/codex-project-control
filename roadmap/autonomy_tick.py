@@ -1,3 +1,4 @@
+from contextlib import closing
 import argparse, base64, json, sqlite3, subprocess
 from pathlib import Path, PurePosixPath
 from .autonomy_outbox import Outbox
@@ -316,12 +317,13 @@ def main(argv=None):
     a=p.parse_args(argv)
     try:
         out=Outbox(a.state)
-        with out.transaction():
-            from .autonomy_interrupt import audit_retired
-            audit_retired(out)
-            s=tick(out)
-        out.publish_pending()
-        print(json.dumps({k:v for k,v in s.items() if k in ('phase','job','candidate_commit','candidate_tree','acceptance','planner_block')}))
-        return 0
+        with closing(out):
+            with out.transaction():
+                from .autonomy_interrupt import audit_retired
+                audit_retired(out)
+                s=tick(out)
+            out.publish_pending()
+            print(json.dumps({k:v for k,v in s.items() if k in ('phase','job','candidate_commit','candidate_tree','acceptance','planner_block')}))
+            return 0
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError) as exc:
         p.exit(2,f'CPC blind pipeline rejected: {exc}\n')
