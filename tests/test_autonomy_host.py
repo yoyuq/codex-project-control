@@ -1,4 +1,5 @@
 """Public CLI tests for durable observed host metadata, not native dispatch."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -176,7 +177,7 @@ class HostLedger(unittest.TestCase):
         a=self.init()['alpha']
         # Simulate a crash after a normal child commit but before project row
         # reconciliation. This fixture only changes a test DB; host status does not repair it.
-        with sqlite3.connect(self.state/'project.sqlite') as conn:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as conn, conn:
             raw=conn.execute("SELECT body FROM lanes WHERE id='alpha'").fetchone()[0]
             view=json.loads(raw);view['job']='a'*64
             conn.execute("UPDATE lanes SET body=? WHERE id='alpha'",(json.dumps(view),))
@@ -268,7 +269,7 @@ class HostLedger(unittest.TestCase):
         from roadmap import autonomy_host as module
         from types import SimpleNamespace
         a=self.init()['alpha'];binding=self.bind(a,'long-running')['metadata'];v=self.statuses()['alpha']
-        with sqlite3.connect(self.state/'project.sqlite') as conn:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as conn, conn:
             for seq in range(130):
                 arg=SimpleNamespace(lane='alpha',job=a['job']['job_id'],role=a['job']['role'],
                      revision=a['job']['revision'],epoch=a['job']['epoch'],binding_id=binding['binding_id'],

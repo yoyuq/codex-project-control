@@ -266,7 +266,18 @@ def main(argv=None):
         if a.op=='change':
             flush(selective.route_event(project,selective.read_event(a.evidence),a.accept_local_supervisor));return 0
         if a.op in ('init','status'):
-            flush(project.status());return 0
+            if a.op=='status':
+                project.conn.execute('BEGIN')
+            view=project.status()
+            if a.op=='status':
+                from .autonomy_host import status as host_status
+                from .coordinator import describe
+                hosts=host_status(project.state,project.conn,True)['lanes']
+                by_id={h['lane']:h for h in hosts}
+                for lane in view['requirements']:
+                    lane.update(describe(lane,by_id.get(lane['id'])))
+                project.conn.commit()
+            flush(view);return 0
         if a.op=='add':
             flush(project.add(a.id,a.brief));return 0
         need(1<=a.timeout<=3600 and .1<=a.poll<=20,'run time/poll outside configured limits')

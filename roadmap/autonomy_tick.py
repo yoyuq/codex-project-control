@@ -310,17 +310,25 @@ def next_job(out,s):
         s['job']=out.issue(role='examiner',kind='independent_business_acceptance',payload=common | extras,logical='examiner')['job_id']
 
 
+def advance(state):
+    from .autonomy_interrupt import audit_retired
+    out=Outbox(state)
+    try:
+        with out.transaction():
+            audit_retired(out)
+            result=tick(out)
+        out.publish_pending()
+        return result
+    finally:
+        out.conn.close()
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description='Advance one blind actor pipeline step')
     p.add_argument('--state',required=True)
     a=p.parse_args(argv)
     try:
-        out=Outbox(a.state)
-        with out.transaction():
-            from .autonomy_interrupt import audit_retired
-            audit_retired(out)
-            s=tick(out)
-        out.publish_pending()
+        s=advance(a.state)
         print(json.dumps({k:v for k,v in s.items() if k in ('phase','job','candidate_commit','candidate_tree','acceptance','planner_block')}))
         return 0
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,subprocess.SubprocessError) as exc:

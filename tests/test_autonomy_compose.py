@@ -77,6 +77,28 @@ class MergeCandidates(unittest.TestCase):
             with self.subTest(broken=broken), self.assertRaises(ValueError):
                 self.combine(self.a, *([] if broken is None else [broken]))
 
+    def test_join_must_contain_both_provider_changes(self):
+        base,tree=self.commit,self.tree
+        valid=self.combine(self.a,self.b)
+
+        def downstream(pin,source):
+            self.commit,self.tree=pin,source
+            try:
+                return self.lane('docs','README.md','Both providers ready.\\n')
+            finally:
+                self.commit,self.tree=base,tree
+
+        def join(third,reverse=False):
+            lanes=[self.a,self.b,third]
+            return compose(self.repo,base_commit=base,base_tree=tree,
+                           expected_lane_ids=['provider','consumer','docs'],
+                           upstream={'docs':['consumer','provider']},lanes=lanes[::-1] if reverse else lanes)
+
+        with self.assertRaisesRegex(ValueError,'exact combined upstream'):
+            join(downstream(self.b['commit'],self.b['tree']))
+        complete=downstream(valid['candidate_commit'],valid['candidate_tree'])
+        self.assertEqual(join(complete),join(complete,reverse=True))
+
     def test_rejects_overlap_even_if_identical_content(self):
         repeated = self.a | {'id': 'consumer'}
         with self.assertRaisesRegex(ValueError, "paths overlap"):

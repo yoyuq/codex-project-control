@@ -74,8 +74,11 @@ class ImplementationPreflight(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.repo), *args], text=True).strip()
 
-    def commit(self, name):
+    def commit(self, name, *, executable=False):
         self.git("add", "--all")
+        if executable:
+            self.git("update-index", "--chmod=+x", self.provider)
+            self.assertTrue(self.git("ls-files", "--stage", self.provider).startswith("100755 "))
         self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", name)
 
     def save(self, name, obj):
@@ -108,9 +111,7 @@ class ImplementationPreflight(unittest.TestCase):
             self.commit("unrelated parent")
         for path, body in changes.items():
             (self.repo / path).write_text(body)
-        if chmod:
-            (self.repo / self.provider).chmod(0o755)
-        self.commit("fixture worker artifact")
+        self.commit("fixture worker artifact", executable=chmod)
         oid, tree = self.git("rev-parse", "HEAD", "HEAD^{tree}").splitlines()
         self.git("reset", "-q", "--hard", self.pin)
         return dict(commit=oid, tree=tree, base=self.pin, base_tree=self.tree,

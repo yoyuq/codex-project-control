@@ -1,4 +1,5 @@
 import json, tempfile, unittest
+from contextlib import ExitStack
 from pathlib import Path
 from roadmap.autonomy_outbox import Outbox, RESULT
 from roadmap.requirement_intake import encoded
@@ -6,14 +7,16 @@ from roadmap.requirement_intake import encoded
 
 class OutboxRecovery(unittest.TestCase):
     def test_issue_recover_retire_exact_receipt_only(self):
-        with tempfile.TemporaryDirectory() as t:
+        with tempfile.TemporaryDirectory() as t, ExitStack() as cleanup:
             state=Path(t)/'run'; out=Outbox(state,create=True)
+            cleanup.callback(out.conn.close)
             with out.transaction():
                 out.baseline('a'*40)
                 args=dict(role='planner',kind='blind_requirement_plan',payload={'brief':'demo'},logical='first')
                 old=out.issue(**args)
             out.conn.close()  # committed but not yet published
             out=Outbox(state)
+            cleanup.callback(out.conn.close)
             with out.transaction(): self.assertEqual(out.issue(**args),old)
             out.publish_pending(); out.publish_pending()
             self.assertEqual(len(list((state/'exchange/planner/in').glob('*.json'))),1)

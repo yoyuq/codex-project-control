@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 import re
 import secrets
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 
@@ -179,7 +180,7 @@ def create(a):
                   provider_blobs=permissions["blobs"], consumer_blobs=roles["consumer"]["blobs"],
                   consumer_path=roles["consumer"]["write_path"])
     state.mkdir(mode=0o700)
-    with sqlite3.connect(state / "admission.db") as conn:
+    with closing(sqlite3.connect(state / "admission.db")) as conn, conn:
         conn.execute("CREATE TABLE ledger (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)")
         conn.execute("INSERT INTO ledger VALUES(1, ?)", (encoded(status).decode(),))
     return card
@@ -260,7 +261,7 @@ def access(a):
     state = Path(a.state).resolve()
     ledger = state / "admission.db"
     need(ledger.is_file(), "no implementation ledger")
-    with sqlite3.connect(ledger, timeout=5) as conn:
+    with closing(sqlite3.connect(ledger, timeout=5)) as conn, conn:
         def read():
             row = conn.execute("SELECT body FROM ledger WHERE id=1").fetchone()
             need(row is not None, "invalid implementation ledger")

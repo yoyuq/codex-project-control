@@ -50,6 +50,11 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args in (["--help"], ["-h"]):
         print("CPC portable workflow\n"
+              "  project                         manage reviewed Python requests and integration\n"
+              "  auto / pause / cancel          persistent single Python repair and checked delivery\n"
+              "  start / status / resume        supervised host coordination\n"
+              "  deliver                        export a verified scoped patch without applying it\n"
+              "  task preflight                 read-only route and scope diagnostics\n"
               "  task                           adaptive task entry with scoped capability selection\n"
               "  capabilities                  inspect prerequisites and real Linux guard probe\n"
               "  intake / intake-check / intake-gate / wide-scan\n"
@@ -66,6 +71,15 @@ def main(argv=None):
     if args == ["capabilities"]:
         print(json.dumps(capabilities(), sort_keys=True))
         return 0
+    if args[0]=='project':
+        from .project_flow import main as managed
+        return managed(args[1:])
+    if args[0] in ('auto','pause','cancel'):
+        from .single import main as single
+        return single(args)
+    if args[0] in ('start','status','resume','deliver'):
+        from .coordinator import main as coordinate
+        return coordinate(args)
     if args[0] == 'task':
         from .task import main as task
         return task(args[1:])

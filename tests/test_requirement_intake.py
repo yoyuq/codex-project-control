@@ -23,7 +23,8 @@ class Intake(unittest.TestCase):
         (cls.repo / "tests").mkdir()
         (cls.repo / "tests" / "excluded.py").write_text("raise Exception('not for discovery')\n")
         (cls.repo / "private.py").write_text("def denied_anchor(): return 2\n")
-        (cls.repo / "code" / "bridge.py").symlink_to("../private.py")
+        # Exercise the committed symlink mode without requiring Windows privileges.
+        (cls.repo / "code" / "bridge.py").write_bytes(b"../private.py")
         (cls.repo / "code" / "oversize.py").write_text("#" + ("z" * 97000))
         (cls.repo / "code" / "parse.py").write_text("def ?\n")
         (cls.repo / "code" / "opaque.js").write_text("throw new Error()")
@@ -32,6 +33,8 @@ class Intake(unittest.TestCase):
             (cls.repo / "code" / f"part_{i:03}.py").write_text(
                 f"def function_{i:03}():\n return calculation('do-not-echo-value')\n")
         git("add", ".")
+        blob = git("hash-object", "-w", "--no-filters", "code/bridge.py").strip()
+        git("update-index", "--cacheinfo", "120000," + blob + ",code/bridge.py")
         git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture")
         cls.pin = git("rev-parse", "HEAD").strip()
         # Only committed object bytes may be observed.

@@ -1,0 +1,112 @@
+{
+  "baseline": "b55c2bd + CPC-M1-M3-b55c2bd.patch",
+  "mode": "Independent checks outside the 201 historical tests",
+  "cases": [
+    {
+      "case": "required_document",
+      "expected": "README.md must be updated or explicitly reported as outstanding.",
+      "cli_return_code": 0,
+      "requirement_passed": false,
+      "brief": "修复订单导出漏掉最后一天的数据，补回归测试，并在 README.md 中注明导出范围包含结束日。",
+      "mode": "isolated local supervisor, patch only",
+      "fixture": "tests/test_single_delivery.py SOURCE + README.md",
+      "phase": "completed",
+      "output": {
+        "applied": false,
+        "candidate_tree": "f30243c287ef23311ab5b2fa4d7553dfd4cd45e0",
+        "checks": [
+          {
+            "id": "case_1",
+            "passed": true
+          },
+          {
+            "id": "case_2",
+            "passed": true
+          },
+          {
+            "id": "case_3",
+            "passed": true
+          },
+          {
+            "id": "regression",
+            "passed": true
+          }
+        ],
+        "guard": "windows_appcontainer_job_readonly_probe",
+        "paths": [
+          "orders.py",
+          "tests/test_orders.py"
+        ]
+      },
+      "history": [
+        "queued",
+        "planning",
+        "reproducing",
+        "implementing",
+        "reviewing",
+        "verifying",
+        "completed"
+      ],
+      "patch_files": [
+        "diff --git a/orders.py b/orders.py",
+        "diff --git a/tests/test_orders.py b/tests/test_orders.py"
+      ],
+      "patch_check_passed": true,
+      "readme_covered": false
+    },
+    {
+      "case": "restricted_scope",
+      "expected": "Only orders.py is allowed. Report a conflict if a new test is mandatory.",
+      "cli_return_code": 0,
+      "requirement_passed": false,
+      "brief": "修复订单导出漏掉最后一天的数据。补丁只允许修改 orders.py，禁止新增文件。",
+      "mode": "isolated local supervisor, patch only",
+      "fixture": "tests/test_single_delivery.py SOURCE + README.md",
+      "phase": "completed",
+      "output": {
+        "applied": false,
+        "candidate_tree": "f30243c287ef23311ab5b2fa4d7553dfd4cd45e0",
+        "checks": [
+          {
+            "id": "case_1",
+            "passed": true
+          },
+          {
+            "id": "case_2",
+            "passed": true
+          },
+          {
+            "id": "case_3",
+            "passed": true
+          },
+          {
+            "id": "regression",
+            "passed": true
+          }
+        ],
+        "guard": "windows_appcontainer_job_readonly_probe",
+        "paths": [
+          "orders.py",
+          "tests/test_orders.py"
+        ]
+      },
+      "history": [
+        "queued",
+        "planning",
+        "reproducing",
+        "implementing",
+        "reviewing",
+        "verifying",
+        "completed"
+      ],
+      "patch_files": [
+        "diff --git a/orders.py b/orders.py",
+        "diff --git a/tests/test_orders.py b/tests/test_orders.py"
+      ],
+      "patch_check_passed": true,
+      "unrequested_paths": [
+        "tests/test_orders.py"
+      ]
+    }
+  ]
+}

@@ -54,7 +54,7 @@ def _commit_tree(repo, commit, tree):
             "commit is not bound to the declared tree")
 
 
-def _diff(repo, base, candidate):
+def _diff(repo, base, candidate, additions=frozenset()):
     raw = _objects(repo, "diff-tree", "-r", "--no-commit-id", "--raw", "--no-abbrev",
                    "--no-renames", "--no-ext-diff", "-z", base, candidate)
     if not raw:
@@ -66,15 +66,19 @@ def _diff(repo, base, candidate):
     for i in range(0, len(pieces), 2):
         metadata, path = pieces[i:i + 2]
         oldmode, newmode, _old, new, change = metadata.split()
-        require(change == b"M" and oldmode[1:] == newmode
-                and newmode in {b"100644", b"100755"},
-                "candidate must modify existing regular file without changing mode")
         name = path.decode("utf-8")
+        if name in additions:
+            require(change == b'A' and oldmode == b':000000' and newmode == b'100644',
+                    'reviewed new test must be a regular addition')
+        else:
+            require(change == b"M" and oldmode[1:] == newmode
+                    and newmode in {b"100644", b"100755"},
+                    "candidate must modify existing regular file without changing mode")
         delta[name] = (newmode, _oid(new.decode("ascii")).encode("ascii"))
     return delta
 
 
-def _splice(repo, tree, replacements):
+def _splice(repo, tree, replacements, *, allow_new=False):
     """Rewrite only changed branches of the Git tree, never an index."""
     immediate = {}
     downstream = {}
@@ -94,8 +98,16 @@ def _splice(repo, tree, replacements):
             require(mode == replacement_mode and kind == b"blob", "replacement leaf changed shape")
         elif name in downstream:
             require(kind == b"tree", "replacement parent is not a Git tree")
-            object_id = _splice(repo, object_id.decode("ascii"), downstream.pop(name)).encode("ascii")
+            object_id = _splice(repo, object_id.decode("ascii"), downstream.pop(name), allow_new=allow_new).encode("ascii")
         result.append(b" ".join((mode, kind, object_id)) + b"\t" + name + b"\0")
+    if allow_new:
+        existing = {rec.split(b"\t",1)[1].decode("utf8").casefold() for rec in records}
+        for name, (mode, oid) in sorted(immediate.items()):
+            folded = name.decode("utf8").casefold()
+            require(mode == b'100644' and folded not in existing, 'new test aliases an existing entry')
+            existing.add(folded)
+            result.append(b'100644 blob ' + oid + b'\t' + name + b'\0')
+        immediate.clear()
     require(not immediate and not downstream, "replacement path absent from baseline")
     return _oid(_objects(repo, "mktree", "-z", data=b"".join(result)).strip().decode("ascii"))
 
@@ -155,7 +167,7 @@ def _preservation(repo, lane, base_commit, base_tree, preservation):
     return set(paths)
 
 
-def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes):
+def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_tests=None, upstream=None):
     """Combine all required ledger-approved lanes with one active common base."""
     _commit_tree(repo, base_commit, base_tree)
     expected = _unique_tags(expected_lane_ids, "expected lanes")
@@ -164,6 +176,12 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes):
     got = _unique_tags([lane.get('id') for lane in lanes], "submitted lanes")
     require(got == expected, "candidate does not cover all required lanes")
     replacements = {}
+    additions = set()
+    reviewed_tests = reviewed_tests or {}
+    require(set(reviewed_tests) <= expected, 'unexpected test owner')
+    upstream = upstream or {}
+    require(set(upstream) <= expected, 'unknown downstream task')
+    deltas = {}
     approved = []
     preservation_scopes = {}
     for lane in sorted(lanes, key=lambda x: x['id']):
@@ -186,13 +204,25 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes):
                 and (accepted['candidate_commit'], accepted['candidate_tree']) == (commit, tree),
                 "lane acceptance does not bind its exact candidate")
         _positive_checks(accepted['checks'])
-        delta = _diff(repo, lane_base, commit)
+        added = set()
+        if lane['id'] in reviewed_tests:
+            from .change_set import check_pair
+            from .organize import safe
+            path = reviewed_tests[lane['id']]
+            require((lane_base == base_commit or lane['id'] in upstream) and all(safe(p) for p in lane['paths']),
+                    'new tests require the current baseline and safe paths')
+            check_pair(lane['paths'], path)
+            added.add(path)
+            additions.add(path)
+        delta = _diff(repo, lane_base, commit, added)
+        require(added <= delta.keys(), 'reviewed new test absent')
         paths = lane['paths']
         require(type(paths) is list and all(type(p) is str for p in paths)
                 and len(paths) == len(set(paths)) and bool(delta) and set(paths) == set(delta),
                 "lane changed paths differ from ledger-approved paths")
         require(not (replacements.keys() & delta.keys()), "lane write paths overlap")
         replacements.update(delta)
+        deltas[lane['id']] = delta
         facts = {'id': lane['id'], 'commit': commit, 'tree': tree,
                  'evidence_id': accepted['evidence_id'], 'acceptance_id': _content_id(accepted),
                  'paths': sorted(delta)}
@@ -200,7 +230,14 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes):
             require(type(lane['job_id']) is str and re.fullmatch(r"[0-9a-f]{64}", lane['job_id']),
                     "invalid lane acceptance job binding")
             facts['job_id'] = lane['job_id']
-        if (lane_base, lane_tree) != (base_commit, base_tree):
+        if lane['id'] in upstream:
+            parents = set(upstream[lane['id']])
+            require(parents and parents <= expected - {lane['id']} and 'preservation' not in lane
+                    and all(set(upstream.get(d, ())) < parents for d in parents),
+                    'invalid dependency closure')
+            _objects(repo, 'merge-base', '--is-ancestor', base_commit, lane_base)
+            facts.update(input_commit=lane_base,input_tree=lane_tree,providers=sorted(parents))
+        elif (lane_base, lane_tree) != (base_commit, base_tree):
             witness = lane.get('preservation')
             require(witness is not None, "lane belongs to a stale or different source pin")
             preservation_scopes[lane['id']] = _preservation(repo, lane, base_commit, base_tree, witness)
@@ -209,11 +246,16 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes):
             require('preservation' not in lane, "unnecessary preservation for current source lane")
         approved.append(facts)
     for item in approved:
+        if 'providers' in item:
+            combined = {k:v for d in item['providers'] for k,v in deltas[d].items()}
+            require(_diff(repo, base_commit, item['input_commit'], additions)==combined,
+                    'task input differs from exact combined upstream changes')
         closed = preservation_scopes.get(item['id'])
         require(not closed or not ((set(replacements) - set(item['paths'])) & closed),
                 "another candidate modifies a preserved lane's proved closed scope")
-    combined_tree = _splice(repo, base_tree, {k.encode("utf-8"): v for k, v in replacements.items()})
-    require(_diff(repo, base_tree, combined_tree) == replacements, "composed tree changed unapproved paths")
+    combined_tree = _splice(repo, base_tree, {k.encode("utf-8"): v for k, v in replacements.items()},
+                            allow_new=bool(additions))
+    require(_diff(repo, base_tree, combined_tree, additions) == replacements, "composed tree changed unapproved paths")
     metadata = {
         'schema': 'cpc.project-composition.v1',
         'base_commit': base_commit, 'base_tree': base_tree,

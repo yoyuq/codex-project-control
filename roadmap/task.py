@@ -10,6 +10,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import secrets
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -123,15 +124,29 @@ def oracle_read(a):
     return dict(capability='oracle.'+a.oracle_kind,sha256=rawsha(data),checks=a.check,value_b64=base64.b64encode(data).decode())
 
 
-def route(s,root,floor=0):
+def route(s,root,floor=0,*,diagnostics=None):
+    def check(ok, code, message):
+        if diagnostics is None:
+            need(ok, message)
+        elif not ok:
+            diagnostics.append(dict(code=code, detail=message))
+    from .change_set import check_pair, test_metadata
     from .task_capabilities import CATALOG,SUFFIX,RISK,scope_blob,capability_check,scoped_analysis
     write=s['write'];read=s['read'];req=s['request'];repo=Path(req['repo']);reasons=[];level=floor
+    test=req.get('regression_test')
+    policy=req.get('scope')
+    if policy:
+        need(sorted(write)==policy['paths'] and bool(test)==policy['write_test'],'request scope drift')
+        need(all(p in write and p.endswith(('.md','.txt')) for p in policy['documents']),'invalid document scope')
+        level=max(level,1)
+    if test:
+        check_pair([p for p in write if not policy or p not in policy['documents']],test)
     if req['force_complex']:level=2;reasons.append('explicit_complex')
     if RISK.search(req['brief']) or any(RISK.search(PurePosixPath(x).stem.replace('_',' ').replace('-',' ')) for x in write):
         level=2;reasons.append('sensitive_risk_floor')
     if not write:level=2;reasons.append('unknown_write_scope')
     if not req['oracle']:level=2;reasons.append('no_presealed_business_oracle')
-    if len(write)>4 or len(write)+len(read)>8 or len({str(PurePosixPath(x).parent) for x in write})>1:
+    if len(write)>4 or len(write)+len(read)>8 or (not test and not policy and len({str(PurePosixPath(x).parent) for x in write})>1):
         level=2;reasons.append('cross_module_or_wide_scope')
     elif len(write)>1:level=max(level,1);reasons.append('multiple_local_write_paths')
     if len(read)>3:level=max(level,1);reasons.append('larger_local_context')
@@ -144,23 +159,35 @@ def route(s,root,floor=0):
         # Only exact scoped files; no whole-tree intake or project state DB.
         metadata={};count=0
         for path in write+read:
-            row,n=scope_blob(repo,req['commit'],path,s['cache']);metadata[path]=row;count+=n
+            reader=test_metadata if path==test else scope_blob
+            row,n=reader(repo,req['commit'],path,s['cache']);metadata[path]=row;count+=n
         s['metrics']['source_blob_reads']+=count
         s['metadata']=metadata
-        signals=scoped_analysis(metadata,s['cache'])
+        signals=scoped_analysis({p:m for p,m in metadata.items() if m['blob'] is not None},s['cache'])
         if signals:level=2;reasons.extend(signals)
         if sum(row['size'] for row in metadata.values())>200_000:
             level=2;reasons.append('scoped_context_budget_exceeded')
     if level==2:
+        need(not test,'paired tests require local scope; full production-only plans cannot cover the test')
         # Existing full workflow has production Python-only admission. Do not
         # claim unsupported non-Python complex execution or silently bypass it.
-        need(all(PurePosixPath(x).suffix=='.py' for x in write),
+        check(all(PurePosixPath(x).suffix=='.py' for x in write), 'unsupported_complex_language',
              'complex workflow for this write language is unavailable; no weaker fallback')
         selected=['project.python','candidate.python.ast']
         if req['oracle']:selected.append(req['oracle']['capability'])
-    need(all(key in CATALOG for key in req['required']), 'requested capability not installed in the trusted catalog')
-    need(set(req['required'])<=set(selected),'required capability not supported by selected execution route; no fallback')
-    availability=[capability_check(key,repo,root) for key in selected]
+    check(all(key in CATALOG for key in req['required']), 'unsupported_capability', 'requested capability not installed in the trusted catalog')
+    check((set(req['required']) & CATALOG.keys())<=set(selected),'unsupported_capability','required capability not supported by selected execution route; no fallback')
+    availability=[]
+    for key in selected:
+        try:
+            info=capability_check(key,repo,root)
+        except (ValueError,OSError) as exc:
+            if diagnostics is None:raise
+            diagnostics.append(dict(code='capability_unavailable',capability=key,detail=str(exc)))
+        else:
+            availability.append(info)
+            if diagnostics is not None and info.get('preparation_only'):
+                diagnostics.append(dict(code='verification_guard_unavailable',capability=key))
     mode=next(k for k,v in LEVELS.items() if v==level)
     return dict(mode=mode,reasons=reasons or ['bounded_exact_local_scope'],capabilities=selected,
                 scope_confidence='operator_declared_and_git_bound_not_whole_repo_proof',
@@ -171,12 +198,18 @@ def route(s,root,floor=0):
 def issue(s):
     req=s['request'];mode=s['route']['mode']
     if mode=='complex':s['phase']='full_pending';s['card']=None;return
+    context=[]
+    for path in s['write']+s['read']:
+        row=s['metadata'][path]
+        content=None if row['blob'] is None else s['cache'][row['blob']]
+        context.append(row | dict(content_b64=content))
     body=dict(schema=CARD,task_id=req['task_id'],epoch=s['epoch'],mode=mode,worker=req['worker'],
               brief=req['brief'],commit=req['commit'],tree=req['tree'],write_paths=s['write'],read_paths=s['read'],
               capabilities=s['route']['capabilities'],oracle=dict(sha256=req['oracle']['sha256'],checks=req['oracle']['checks']),
-              context=[s['metadata'][p]|dict(content_b64=s['cache'][s['metadata'][p]['blob']]) for p in s['write']+s['read']],
+              context=context,
               previous=[{k:v for k,v in entry.items() if k!='card'} for entry in s['history']],
               candidate_only=True,approval_authorized=False)
+    if 'spec' in req:body['request_spec']=req['spec']
     s['card']=body|dict(card_id=sha(body));s['phase']='awaiting_implementation';s['host_seq']=0
     s['metrics']['cards_issued']+=1;s['metrics']['context_wire_bytes']+=len(wire(body))
 
@@ -188,6 +221,7 @@ def full_begin(root,s):
     need(not inner.exists(),'full lane already exists; inspect its exact persisted task before resuming')
     ctx=dict(task_id=req['task_id'],epoch=s['epoch'],approved_paths=s['write'] or None,
              prior_evidence=[{k:v for k,v in h.items() if k!='card'} for h in s['history']])
+    if 'spec' in req:ctx['request_spec']=req['spec']
     if req['oracle']:ctx['oracle']={k:v for k,v in req['oracle'].items() if k!='value_b64'}
     # The ledger is persisted before creating the full lane; failed partial
     # startup is explicit and never silently restarts a new epoch.
@@ -195,8 +229,7 @@ def full_begin(root,s):
     need(rc==0,'full lane creation failed');s['phase']='full_workflow';save(root,s)
 
 
-def full_view(root,s):
-    import sqlite3
+def full_view(root,s,*,with_host=False):
     from contextlib import closing
     db=root/'full/autonomy.sqlite';need(db.is_file() and not db.is_symlink(),'full lane not established; inspect incomplete startup')
     with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as conn:
@@ -209,6 +242,12 @@ def full_view(root,s):
         current=conn.execute('SELECT record,status FROM jobs WHERE job=?',(p.get('job'),)).fetchone()
         card=json.loads(current[0]) if current and current[1]=='pending' else None
         count=conn.execute('SELECT count(*) FROM jobs').fetchone()[0]
+        if with_host:
+            from .autonomy_host import card_view, decisions, checkout_matches
+            host = card_view(conn,root/'full','',0)
+            if not checkout_matches(r['repo'],r['commit'],r['tree']):
+                host['checkout_drift']=True
+            return p,card,count,decisions(conn,[host])[0]
     return p,card,count
 
 
@@ -217,19 +256,28 @@ def view(root,s):
         route=s['route'],commit=req['commit'],tree=req['tree'],approved_write_paths=s['write'],approved_read_paths=s['read'],
         metrics=s['metrics'],candidate=s.get('candidate'),verification=s.get('verification'),review=s.get('review'),
         upgrade=s.get('upgrade'),native_dispatch=False,automatic_apply=False,approval_authorized=False)
+    if 'spec' in req:
+        from .acceptance import summary
+        v.update(request_spec=req['spec'],evidence=summary(s))
     if s['card']:v.update(card_id=s['card']['card_id'],host_seq=s['host_seq'])
     if s.get('verification_attempt'):v['verification_attempt']=s['verification_attempt']
     if s.get('snapshot'):v['snapshot']=s['snapshot']
+    if s.get('patch'):v['patch']=s['patch']
+    from .coordinator import describe
+    host=None
     if s['route']['mode']=='complex' and (root/'full/autonomy.sqlite').is_file():
-        p,card,n=full_view(root,s);v.update(phase=p['phase'],full_state=str(root/'full'),full_jobs=n,
+        p,card,n,host=full_view(root,s,with_host=True)
+        v.update({k:p[k] for k in ('reason','planner_block','planner_rejections') if k in p})
+        v.update(phase=p['phase'],full_state=str(root/'full'),full_jobs=n,
              current_job=card['job_id'] if card else None,candidate_commit=p.get('candidate_commit'),candidate_tree=p.get('candidate_tree'),acceptance=p.get('acceptance'))
+    v.update(describe(v,host,oracle_required=bool(req.get('oracle'))))
     return v
 
 
-def start(a):
+def start(a, *, spec=None, preview=None):
     need(plain(a.brief),'invalid task brief')
     if a.kind=='read':
-        need(not any((a.repo,a.state,a.write,a.read,a.oracle,a.oracle_kind,a.check,a.require,a.force_complex)),
+        need(not any((a.repo,a.state,a.write,a.read,a.oracle,a.oracle_kind,a.check,a.require,a.force_complex,getattr(a,'regression_test',None))),
              'pure read routing does not open Git, create state or admit writes; scoped engineering changes use kind change')
         return dict(schema=SCHEMA,mode='direct_read',phase='host_read_only',brief=a.brief,required_capabilities=[],
                     native_dispatch=False,project_state_created=False,approval_authorized=False,automatic_apply=False)
@@ -239,9 +287,17 @@ def start(a):
     reject_reparse(a.repo);reject_reparse(a.state)
     repo=Path(a.repo).resolve(strict=True);root=Path(a.state).resolve()
     need(not repo.is_relative_to(root) and not root.is_relative_to(repo),'task state overlaps source')
-    pin,tree=exact_checkout(repo);write,read=checked_scope(a.write,a.read);oracle=oracle_read(a)
+    pin,tree=exact_checkout(repo)
+    test=getattr(a,'regression_test',None)
+    write,read=checked_scope(a.write+([test] if test else []),a.read)
+    oracle=oracle_read(a)
     req=dict(repo=str(repo),commit=pin,tree=tree,brief=a.brief,initial_write=write,initial_read=read,worker=a.worker,
              oracle=oracle,required=sorted(set(a.require)),force_complex=a.force_complex)
+    if test:req['regression_test']=test
+    if getattr(a,'scope',None):req['scope']=a.scope
+    if spec is not None:
+        need((pin,tree)==(preview['commit'],preview['tree']), 'checkout changed after preflight')
+        req['spec']=spec
     root.mkdir(mode=0o700,exist_ok=True)
     with locked(root):
         if (root/'task.json').exists():
@@ -310,13 +366,28 @@ def submit(root,s,a):
          'invalid scoped candidate result shape')
     from .task_capabilities import SUFFIX,decode_blob,validate_change
     from .portable_exchange import write_candidate_objects
+    test=req.get('regression_test')
+    if test:
+        from .change_set import check_pair, test_metadata, validate_test
+        source=check_pair([p for p in s['write'] if p not in req.get('scope',{}).get('documents',{})],test)
+        current,_=test_metadata(repo,req['commit'],test,s['cache'])
+        need(current==s['metadata'][test],'test path drifted')
+        need(len(r['files'])==len(s['write']),'both source and regression test changes are required')
+    if req.get('scope'):
+        need(sorted(s['write'])==req['scope']['paths'] and len(r['files'])==len(s['write']),
+             'all required artifacts must be present')
     files=[];proofs=[];seen=set();total=0
     for item in r['files']:
         need(type(item) is dict and set(item)=={'path','content_b64'} and type(item['path']) is str and item['path'] in s['write']
              and item['path'] not in seen and type(item['content_b64']) is str,'candidate outside exact approved scope')
         p=item['path'];seen.add(p);data=base64.b64decode(item['content_b64'],validate=True);total+=len(data)
         need(total<=200_000 and base64.b64encode(data).decode()==item['content_b64'],'candidate exceeds cap or noncanonical encoding')
-        old=s['metadata'][p];proof=validate_change(SUFFIX[PurePosixPath(p).suffix.lower()],p,decode_blob(s['cache'],old),data,repo,root)
+        old=s['metadata'][p]
+        before=b'' if p==test and old['blob'] is None else decode_blob(s['cache'],old)
+        proof=validate_change(SUFFIX[PurePosixPath(p).suffix.lower()],p,before,data,repo,root)
+        if p in req.get('scope',{}).get('documents',{}):
+            need(data==before+b'\n\n'+req['scope']['documents'][p].encode()+b'\n','unexpected documentation edit')
+        if p==test:validate_test(source,before,data,proof,s['metadata'],s['cache'])
         files.append((old,data));proofs.append(proof)
     signals=[v for p in proofs for v in p['signals']]
     if signals:
@@ -496,14 +567,37 @@ def result_wire(a):
     return dict(schema=RESULT,**{k:card[k] for k in ('task_id','epoch','card_id','worker')},decision='candidate',files=files)
 
 
+def advance_full(root, s):
+    from .autonomy_tick import advance
+    need(s['route']['mode']=='complex','scoped task uses submit/review/verify; run advances one existing full actor step')
+    full_view(root,s)
+    advance(root/'full')
+    seal_full_snapshot(root,s)
+    return view(root,s)
+
+
+def add_request_arguments(a,op,*,coordinated=False):
+    a.add_argument('--brief',required=True)
+    a.add_argument('--repo',required=op=='preflight')
+    for x in ('oracle','oracle-kind'):a.add_argument('--'+x)
+    for x in ('write','read','check','require'):a.add_argument('--'+x,action='append',default=[])
+    a.add_argument('--force-complex',action='store_true')
+    if coordinated or op=='preflight':
+        a.add_argument('--regression-test',help='pair one source with tests/test_<module>.py')
+    if op=='start':
+        a.add_argument('--kind',choices=('read','change'),required=not coordinated)
+        a.add_argument('--state')
+        a.add_argument('--worker',default='current-host')
+        a.add_argument('--accept-local-supervisor',action='store_true')
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='op',required=True)
     c=sub.add_parser('capabilities')
     rr=sub.add_parser('result');rr.add_argument('--card',required=True);rr.add_argument('--file',action='append',required=True)
-    a=sub.add_parser('start');a.add_argument('--brief',required=True);a.add_argument('--kind',choices=('read','change'),required=True)
-    for x in ('repo','state','oracle','oracle-kind'):a.add_argument('--'+x)
-    for x in ('write','read','check','require'):a.add_argument('--'+x,action='append',default=[])
-    a.add_argument('--worker',default='current-host');a.add_argument('--force-complex',action='store_true');a.add_argument('--accept-local-supervisor',action='store_true')
+    for op in ('start','preflight'):
+        a=sub.add_parser(op)
+        add_request_arguments(a,op)
     for op in ('status','card','submit','review','verify','upgrade','observe','recover','run'):
         q=sub.add_parser(op);q.add_argument('--state',required=True)
         if op in ('submit','review','verify','upgrade','observe','recover'):q.add_argument('--accept-local-supervisor',action='store_true')
@@ -525,6 +619,9 @@ def main(argv=None):
         if a.op=='capabilities':
             from .task_capabilities import CATALOG
             value=dict(schema='cpc.task-capability-catalog.v1',capabilities=CATALOG,probed=False,external_plugin_loading=False,native_dispatch=False)
+        elif a.op=='preflight':
+            from .coordinator import preflight
+            value=preflight(a)
         elif a.op=='start':value=start(a)
         elif a.op=='result':value=result_wire(a)
         else:
@@ -534,18 +631,15 @@ def main(argv=None):
             if a.op in ('status','card'):
                 s=load(root);value=view(root,s) if a.op=='status' else current_card(root,s)
             else:
+                need(not (root.parent.parent.parent/'managed.json').exists(),'managed child requires project run')
                 with locked(root):
                     s=load(root)
                     if a.op=='run':
-                        need(s['route']['mode']=='complex','scoped task uses submit/review/verify; run advances one existing full actor step')
-                        full_view(root,s) # validate exact ledger; inner tick checks pin only before consuming an actor
-                        from . import autonomy_tick
-                        with redirect_stdout(io.StringIO()):rc=autonomy_tick.main(['--state',str(root/'full')])
-                        need(rc==0,'full controller rejected advancement');seal_full_snapshot(root,s);value=view(root,s)
+                        value=advance_full(root,s)
                     else:value={'submit':submit,'review':review,'verify':verify,'upgrade':upgrade,'observe':observe,'recover':recover}[a.op](root,s,a)
         print(json.dumps(value,ensure_ascii=False,sort_keys=True))
         if a.op=='verify' and value.get('verification') and not value['verification']['passed']:
             return 69 if value['verification'].get('reason')=='guard_unavailable' else 1
         return 0
-    except (OSError,ValueError,TypeError,KeyError,SyntaxError,subprocess.SubprocessError) as exc:
+    except (OSError,ValueError,TypeError,KeyError,SyntaxError,sqlite3.Error,subprocess.SubprocessError) as exc:
         p.exit(2,f'CPC adaptive task rejected: {exc}\n')

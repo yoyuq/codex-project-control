@@ -143,5 +143,10 @@ class UnifiedProject(unittest.TestCase):
         self.assertEqual(end['alpha']['planner_block']['reason_code'],'unsupported_scope')
         self.assertEqual(end['alpha']['job'],lanes['alpha']['job'])
         self.assertEqual(end['beta']['job'],lanes['beta']['job'])
-        self.assertIsNone(self.call('status')['integrated_candidate'])
-        self.assertFalse(self.call('status')['project_release_ready'])
+        status=self.call('status')
+        self.assertIsNone(status['integrated_candidate'])
+        self.assertFalse(status['project_release_ready'])
+        by_id={v['id']:v for v in status['requirements']}
+        self.assertEqual(by_id['alpha']['next_action'],'review_scope')
+        self.assertEqual(by_id['alpha']['message'],'No legal scoped path')
+        self.assertEqual(by_id['beta']['next_action'],'dispatch_unbound')

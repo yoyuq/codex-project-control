@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 
 import test_autonomy_selective as selective
 from roadmap.requirement_intake import sha
@@ -49,7 +50,7 @@ class ComposeCLI(selective.Selective):
         gamma.update(lane='gamma',job_id=accepted['gamma']['job'])
         gamma['reads'][0].update(path='gamma.py',blob=self.git('rev-parse',self.pin+':gamma.py'))
         # Gamma plans differ by path: obtain the independently sealed review digest.
-        with sqlite3.connect(self.state/'lanes/gamma/autonomy.sqlite') as conn:
+        with closing(sqlite3.connect(self.state/'lanes/gamma/autonomy.sqlite')) as conn, conn:
             candidate=json.loads(conn.execute('SELECT body FROM pipeline WHERE id=1').fetchone()[0])
         gamma.update(plan_id=candidate['plan_id'],review_id=sha(candidate['review']))
         event['reviews'].append(gamma)

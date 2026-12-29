@@ -1,3 +1,4 @@
+from contextlib import closing
 import json,sqlite3,subprocess,sys,tempfile,unittest
 from pathlib import Path
 import test_autonomy_project as previous
@@ -39,7 +40,7 @@ class Selective(previous.UnifiedProject):
             return dict(path=path,blob=gitstr(self.repo,'rev-parse',commit+':'+path),first_line=line,last_line=line)
         def proof(lane,contracts,path,line):
             db=self.state/'lanes'/lane/'autonomy.sqlite'
-            with sqlite3.connect(db.as_uri()+'?mode=ro',uri=True) as c:
+            with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as c, c:
                 s=json.loads(c.execute('SELECT body FROM pipeline WHERE id=1').fetchone()[0])
             return dict(lane=lane,job_id=lanes[lane]['job'],plan_id=s['plan_id'],review_id=sha(s['review']),
                         closure='closed',contracts=contracts,reads=[anchor(self.pin,path,line)])
@@ -73,15 +74,15 @@ class Selective(previous.UnifiedProject):
         self.assertEqual(lanes['alpha']['lane_base_commit'],event['new_commit'])
         self.assertEqual(lanes['gamma']['job'],initial['gamma']['job'])
         self.assertEqual(lanes['beta']['lane_base_commit'],self.pin)
-        with sqlite3.connect(self.state/'project.sqlite') as c:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as c, c:
             journal=[json.loads(v[0]) for v in c.execute("SELECT body FROM journal WHERE event='late_contract_receipt_rejected'")]
             self.assertEqual({x['job'] for x in journal},{initial['alpha']['job'],initial['gamma']['job']})
             self.assertTrue(all(len(x['digest'])==64 for x in journal))
         for name in ('alpha','gamma'):
-            with sqlite3.connect(self.state/'lanes'/name/'autonomy.sqlite') as c:
+            with closing(sqlite3.connect(self.state/'lanes'/name/'autonomy.sqlite')) as c, c:
                 row=c.execute('SELECT status,result FROM jobs WHERE job=?',(initial[name]['job'],)).fetchone()
                 self.assertEqual(row,('retired',None))
-        with sqlite3.connect(self.state/'lanes'/'beta'/'autonomy.sqlite') as c:
+        with closing(sqlite3.connect(self.state/'lanes'/'beta'/'autonomy.sqlite')) as c, c:
             self.assertEqual(c.execute('SELECT status FROM jobs WHERE job=?',(initial['beta']['job'],)).fetchone()[0],'accepted')
         replay=self.once()
         self.assertEqual(replay,lanes)
@@ -96,7 +97,7 @@ class Selective(previous.UnifiedProject):
         bad=json.loads(json.dumps(event));bad['reviews'][0]['job_id']='a'*64
         self.assertIn('not bound',self.change(bad,rc=2))
         self.assertEqual(initial,self.once())
-        with sqlite3.connect(self.state/'project.sqlite') as c:
+        with closing(sqlite3.connect(self.state/'project.sqlite')) as c, c:
             self.assertEqual(c.execute('SELECT count(*) FROM changes').fetchone()[0],0)
 
     def test_hold_resolution_replans_with_new_job_never_preserves_old(self):
