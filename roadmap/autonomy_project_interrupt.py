@@ -102,6 +102,8 @@ def reserve(project, *, lane, job, role, epoch, reason, authorized):
              'only the exact currently pending project actor may be interrupted; sealed or terminal results cannot reopen')
         need(not project.conn.execute('SELECT 1 FROM interruptions WHERE old_job=?',(job,)).fetchone(),
              'this old ticket already has a different interruption intent')
+        from .autonomy_host import require_terminal_host
+        require_terminal_host(project.conn,job)
         need(not _execution_registered(project,job),'actual reexamination execution evidence already registered; consume its verdict normally')
         child=Outbox(project.child(lane,gen),project_context=project.db)
         try:
@@ -150,6 +152,8 @@ def resume(project,child,view,brief,gen,pin,tree):
              and child.conn.execute("SELECT detail FROM audit WHERE event='project_interrupt_issued' AND item=?",(s['job'],)).fetchall()==[(iid,)],
              'persisted new actor card differs from original role/payload')
         return
+    from .autonomy_host import require_terminal_host
+    require_terminal_host(project.conn,old)
     need(status=='pending' and s['job']==old and child.current()[1]==proof['epoch']
          and child.conn.execute("SELECT job FROM jobs WHERE status='pending'").fetchall()==[(old,)],
          'old pending actor moved; refuse to mint another ticket')

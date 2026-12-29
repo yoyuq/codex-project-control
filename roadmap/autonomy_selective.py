@@ -183,6 +183,8 @@ def route_event(project,event,authorized):
             else:
                 if job and job[1]=='pending':
                     r=job[0]
+                    from .autonomy_host import require_terminal_host
+                    require_terminal_host(project.conn,r['job_id'])
                     project.conn.execute('INSERT OR IGNORE INTO retired(job,lane,generation,role,change_id) VALUES(?,?,?,?,?)',
                                          (r['job_id'],id,gen,r['role'],eid))
                 phase='queued' if disposition=='reissued' else 'impact_hold'
@@ -269,6 +271,10 @@ def resolve_hold(project,proof,authorized):
         need(proof['held_job']==view.get('job') and proof['change_id']==view.get('impact',{}).get('event_id')
              and (proof['target_commit'],proof['target_tree'])==(new,tree),
              'held-lane restart does not bind exact previous job, change and current tree')
+        from .autonomy_host import require_terminal_host
+        _,held=read_lane(project,view)
+        if not held or held[1]!='accepted':
+            require_terminal_host(project.conn,proof['held_job'])
         gen+=1
         impact=dict(disposition='reissued_after_hold',resolution_id=resolution,prior_hold_change=proof['change_id'],
                     previous_job=proof['held_job'],source_base=origin,target_commit=new,target_tree=tree,

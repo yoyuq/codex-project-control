@@ -36,7 +36,8 @@ def capabilities():
                 git_available=git, intake_static_enabled=git,
                 local_file_exchange_enabled=git, guarded_projection=guard,
                 native_dispatch={"dot": False, "codex": False, "claude_code": False},
-                local_supervisor_trust_only=True, automatic_apply_to_user_checkout=False)
+                local_supervisor_trust_only=True, automatic_apply_to_user_checkout=False,
+                durable_host_observation_ledger=True)
 
 
 def main(argv=None):
@@ -55,6 +56,7 @@ def main(argv=None):
               "  autonomy-run / autonomy-tick    drive a pre-hosted actor pool and verify exact receipts\n"
               "  autonomy-interrupt              retire the current job and continue in a new epoch\n"
               "  autonomy-project                coordinate a pinned project requirement ledger\n"
+              "  autonomy-host                   inspect/bind/report trusted host session metadata\n"
               "  paradigm                        inspect task bindings or format portable receipts\n"
               "  Other Stage10D commands are retained; append --help to a command.")
         return 0
@@ -64,6 +66,9 @@ def main(argv=None):
     if args[0] == 'paradigm':
         from .portable_paradigm import main as paradigm
         return paradigm(args[1:])
+    if args[0] == 'autonomy-host':
+        from .autonomy_host import main as host
+        return host(args[1:])
     if args[0] == 'autonomy-project':
         from .autonomy_project import main as project
         return project(args[1:])

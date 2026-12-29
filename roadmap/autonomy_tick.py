@@ -124,6 +124,9 @@ def tick(out):
     revision, _, _=out.current()
     if phase in ('accepted','blocked'):
         return s
+    from .autonomy_host import awaiting_approval
+    if awaiting_approval(out.conn,s['job']):
+        return s
     response=out.observed_result(s['job'])
     if response is None:
         return s

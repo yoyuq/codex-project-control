@@ -14,6 +14,10 @@ python cpc.py autonomy-project status --state <项目状态目录>
 
 项目子目录有 `project-owner.json`，只由 `autonomy-project` 推进；对子目录直接调用 `autonomy-tick` 或 `autonomy-run` 会拒绝，避免旧卡被另一个控制器误推进。角色、工作槽和 `--accept-local-supervisor` 都基于可信本地操作者，不是账户或平台原生身份认证，也不隔离同一操作系统账户中的敌对程序。没有真实工作池时，工具会等回执，不会假装已有实现者或独立验收员。
 
+## 宿主会话恢复
+
+如果不是预启动、自动拉取的工作池，而是总控转交给多条已有宿主会话，可以使用 `autonomy-host status`、`bind`、`observe` 保存关联和真实观察状态。详见[宿主交接账本](host-coordination.zh-CN.md)。它不自动发送任务，不代表审批或验收；旧回执门控不变。
+
 ## 接口变更、保留和暂停
 
 ```text

@@ -20,6 +20,8 @@ def main(argv=None):
             need(old==a.expected_job,'pending job changed; do not retry blindly')
             row=out.conn.execute('SELECT record,status FROM jobs WHERE job=?',(old,)).fetchone()
             need(row and row[1]=='pending','only a pending job may be interrupted')
+            from .autonomy_host import require_terminal_host
+            require_terminal_host(out.conn,old)
             record=json.loads(row[0]); rev,_,_=out.current()
             if record['role']=='implementer' and 'worker_slot' not in record['payload']:
                 slot=len(s.get('done',[])) % 2

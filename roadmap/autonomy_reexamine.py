@@ -257,6 +257,8 @@ def advance(project, child):
     """Consume only verified oracle review, or require actual fresh evidence before normal examiner acceptance."""
     from .autonomy_tick import tick
     s=_pipeline(child)
+    from .autonomy_host import awaiting_approval
+    if awaiting_approval(project.conn,s['job']):return s
     marker=s.get('reexamination')
     if not marker:return tick(child)
     if s['phase']=='oracle_review':
