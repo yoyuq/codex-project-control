@@ -60,3 +60,18 @@ cpc task status --state <状态>
 ## 保留的低成本证据
 
 独立/原完整 intake 的 `packet_pages` 只从固定 Git 提交产生一次完整证据集合，并从同一集合分页；v1 packet ID 和字节保持稳定。底层批量读取 Git blob 保持 exact ID、类型、长度和边界检查。任务特异的 brief 仍参与预算排序，不以 Git tree 一键复用不同需求的最终证据集合。局部路由只读取显式路径的 committed blob（缓存以实际 Git blob hash 复核），Git clean 检查仍会遍历工作树元数据，不是零 Git I/O。全仓 graph/inventory 一律不在小/普通局部路径自动生成。
+
+### Portable frozen oracle import contract (RC3)
+
+Both Linux and Windows expose the **read-only, exact candidate projection** through
+`CPC_WORK` and set it as the verifier's current directory. A trusted Python
+launcher adds exactly that directory behind the standard library on the isolated
+interpreter path (`-I -B -S`); no host PYTHONPATH, PYTHONHOME, site packages,
+.pth execution, or oracle directory is imported automatically. A pre-sealed
+Python script can simply `import alpha` when alpha.py is among its projected
+files. To read data or choose paths, use `Path(os.environ["CPC_WORK"])`.
+Node CommonJS oracles must use `require(path.join(process.env.CPC_WORK, "entry.js"))`.
+Do not hard-code Linux /work in a cross-platform oracle. The verifier does
+not create C:\work, mount a drive, rewrite oracle bytes or grant host access.
+The actual token, AppContainer guards, Job and read-only/network probes still
+run unchanged. This is not a hostile-oracle or full OS-isolation guarantee.

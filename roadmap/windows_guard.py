@@ -163,7 +163,14 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
         # Close terminated root handles before examining final active count.
         k.CloseHandle(proc.thread);proc.thread=None
         k.CloseHandle(proc.process);proc.process=None
-        require(k.QueryInformationJobObject(job,1,c.byref(accounting),c.sizeof(accounting),None),'final Job accounting unavailable')
+        # The root process handle is signalled before Windows necessarily
+        # reconciles all accounting for a rejected child association. Wait
+        # briefly for zero active processes without relaxing the limit.
+        accounting_deadline=time.monotonic()+2
+        while True:
+            require(k.QueryInformationJobObject(job,1,c.byref(accounting),c.sizeof(accounting),None),'final Job accounting unavailable')
+            if accounting.active==0 or time.monotonic()>=accounting_deadline:break
+            time.sleep(.025)
         require(accounting.active==0 and 1<=accounting.total<=2,
                 'unexpected isolated Job accounting: total=%d active=%d terminated=%d'%(accounting.total,accounting.active,accounting.terminated))
         return code.value,bytes(streams[0]),bytes(streams[1]),why
@@ -243,7 +250,7 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
     """Return raw verifier result only after a real token/projection/network probe.
 
     Windows AppContainer is capability-free but can see some OS resources and
-    its own private profile. Trusted Python oracles use cwd/CPC_WORK, not /work.
+    its own private profile. Trusted Python oracles get the explicit frozen projection import root and CPC_WORK, not /work.
     No generalized hostile-code attestation is claimed.
     """
     from .windows_paths import portable_name,no_aliases,reject_reparse
@@ -304,7 +311,12 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
                         and not (probe_dir/'created.txt').exists() and not (temp/'child-ran.txt').exists(),'native probe changed protected fixture or child ran')
                 # Every candidate run independently checks token and Job before resume.
                 env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(work)}
-                rc,out,err,why=run(k,a,sid,[str(executable),*(['-I','-B','-S'] if key=='oracle.python' else ['--preserve-symlinks','--preserve-symlinks-main']),str(check)],work,env,35)
+                if key=='oracle.python':
+                    from .task_capabilities import PYTHON_ORACLE_BOOTSTRAP
+                    argv=[str(executable),'-I','-B','-S','-c',PYTHON_ORACLE_BOOTSTRAP,str(work),str(check)]
+                else:
+                    argv=[str(executable),'--preserve-symlinks','--preserve-symlinks-main',str(check)]
+                rc,out,err,why=run(k,a,sid,argv,work,env,35)
                 require(all((work/p).read_bytes()==data for p,data in projection.items()),'native oracle changed frozen projection')
                 return rc,out,err,why
             finally:

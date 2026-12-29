@@ -247,6 +247,18 @@ print('CPC_GUARD_VERIFIED')
 """
 
 
+# The supervisor supplies both paths, never values inherited from the caller.
+# Isolated interpreter keeps standard library precedence; no site/.pth processing.
+PYTHON_ORACLE_BOOTSTRAP = """import os,runpy,sys
+work,check=sys.argv[1:]
+if os.path.abspath(os.getcwd()) != os.path.abspath(work):
+    raise RuntimeError('oracle working directory is not the frozen projection')
+sys.path.append(work)
+sys.argv=[check]
+runpy.run_path(check,run_name='__main__')
+"""
+
+
 def oracle_runner(key,repo,state,projection,oracle,expected):
     """Run an explicitly pre-sealed local oracle against only declared candidate files.
 
@@ -271,12 +283,12 @@ def oracle_runner(key,repo,state,projection,oracle,expected):
             dest=work/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
         probe=root/('check.py' if key=='oracle.python' else 'check.cjs');probe.write_bytes(oracle)
         cmd=['/usr/bin/bwrap','--unshare-user','--unshare-pid','--unshare-ipc','--disable-userns',
-             '--die-with-parent','--cap-drop','ALL','--clearenv','--setenv','PATH','/usr/bin','--setenv','LC_ALL','C.UTF-8',
+             '--die-with-parent','--cap-drop','ALL','--clearenv','--setenv','PATH','/usr/bin','--setenv','LC_ALL','C.UTF-8','--setenv','CPC_WORK','/work',
              '--ro-bind','/usr','/usr','--symlink','usr/bin','/bin','--symlink','usr/lib','/lib','--symlink','usr/lib64','/lib64',
              '--proc','/proc','--tmpfs','/tmp','--dir','/oracle','--ro-bind',str(work),'/work',
              '--ro-bind',str(probe),'/oracle/'+probe.name,'--chdir','/work']
         if key=='oracle.python':
-            cmd+=['--','/usr/bin/python3','-B','-I','/oracle/check.py']
+            cmd+=['--','/usr/bin/python3','-B','-I','-S','-c',PYTHON_ORACLE_BOOTSTRAP,'/work','/oracle/check.py']
         elif key=='oracle.javascript':
             cmd+=['--dir','/runner','--ro-bind',exe('node',repo,state),'/runner/node','--','/runner/node','/oracle/check.cjs']
         else:raise ValueError('adapter cannot run business oracle')

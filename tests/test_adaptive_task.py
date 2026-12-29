@@ -15,11 +15,11 @@ class Adaptive(unittest.TestCase):
                           'data.json':'{"value":1}\n','entry.js':'module.exports = function value() {\n  return 1;\n};\n',
                           'other.py':'def unused():\n    return 0\n'}.items():
             p=self.repo/name;p.parent.mkdir(exist_ok=True);p.write_text(text)
-        self.git('init','-q');self.git('add','-A');self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','base')
+        self.git('init','-q','--template=');self.git('config','--local','core.autocrlf','false');self.git('add','-A');self.git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-qm','base')
         self.pin=self.git('rev-parse','HEAD');self.index=(self.repo/'.git/index').read_bytes()
-        self.oracle=self.root/'check.py';self.oracle.write_text("import sys,json\nsys.path.insert(0,'/work')\nimport alpha\nprint(json.dumps({'checks':[{'id':'value','passed':alpha.value()==5}]}))\n")
+        self.oracle=self.root/'check.py';self.oracle.write_text("import sys,json\nimport alpha\nprint(json.dumps({'checks':[{'id':'value','passed':alpha.value()==5}]}))\n")
         self.rcpt=self.root/'receipt.json'
-    def git(self,*v):return subprocess.check_output(['git','-C',str(self.repo),*v],text=True).strip()
+    def git(self,*v):return subprocess.check_output(['git','-C',str(self.repo),*v],text=True,env=dict(os.environ,GIT_CONFIG_NOSYSTEM='1',GIT_CONFIG_GLOBAL=os.devnull)).strip()
     def task(self,*args,rc=0,state=True):
         argv=[sys.executable,'-B',str(CPC),'task',*map(str,args)]+(['--state',str(self.state)] if state else [])
         p=subprocess.run(argv,capture_output=True,timeout=65);self.assertEqual(p.returncode,rc,(argv,p.stdout,p.stderr))
@@ -55,7 +55,7 @@ class Adaptive(unittest.TestCase):
         self.assertEqual((self.repo/'.git/index').read_bytes(),self.index)
         self.assertIn('5',self.git('show',v['candidate']['commit']+':alpha.py'))
     def test_standard_two_adjacent_files_requires_distinct_review_and_real_oracle(self):
-        self.oracle.write_text("import sys,json\nsys.path.insert(0,'/work')\nimport alpha,beta\nprint(json.dumps({'checks':[{'id':'value','passed':alpha.value()+beta.value()==10}]}))\n")
+        self.oracle.write_text("import sys,json\nimport alpha,beta\nprint(json.dumps({'checks':[{'id':'value','passed':alpha.value()+beta.value()==10}]}))\n")
         s=self.start(('alpha.py','beta.py'));self.assertEqual(s['mode'],'standard')
         v=self.reply(self.candidate(**{'alpha.py':'def value():\n    return 5\n','beta.py':'def value():\n    return 5\n'}))
         self.assertEqual(v['phase'],'awaiting_review');c=v['candidate']
@@ -95,20 +95,28 @@ class Adaptive(unittest.TestCase):
         self.start(extra=('--require','uninstalled-model-or-capability'),rc=2)
         s=self.start(brief='Security and public API changes to value');self.assertEqual(s['mode'],'complex')
         self.assertIn('sensitive_risk_floor',s['route']['reasons']);self.assertFalse(s['route']['grants_platform_approval'])
-    def test_json_nonfinite_scope_symlink_and_worktree_drift(self):
+    def test_json_nonfinite_scope_and_worktree_drift(self):
         s=self.start(('data.json',));self.reply(self.candidate(**{'data.json':'{"value":NaN}\n'}),rc=2)
         self.reply(self.candidate(**{'data.json':'{"value":1e999}\n'}),rc=2)
         self.reply(self.candidate(**{'other.py':'def unused():\n    return 2\n'}),rc=2)
         self.assertEqual(self.task('status')['phase'],'awaiting_implementation')
-        self.rcpt.unlink();self.rcpt.symlink_to(self.oracle)
-        self.task('submit','--receipt',self.rcpt,'--observed-worker','current-host','--accept-local-supervisor',rc=2)
         self.rcpt.unlink();c=self.card();(self.repo/'other.py').write_text('different working tree')
         self.reply(self.candidate(**{'data.json':'{"value":3}\n'}),card=c,rc=2)
+    def test_receipt_symlink_rejected_when_host_can_create_it(self):
+        self.start()
+        try:
+            self.rcpt.symlink_to(self.oracle)
+        except OSError as exc:
+            if sys.platform=='win32' and exc.winerror==1314:
+                self.skipTest('Windows host lacks symbolic link creation privilege (1314)')
+            raise
+        self.task('submit','--receipt',self.rcpt,'--observed-worker','current-host','--accept-local-supervisor',rc=2)
+
     def test_pure_read_no_git_no_state(self):
         r=self.task('start','--kind','read','--brief','Explain loop semantics',state=False)
         self.assertEqual(r['mode'],'direct_read');self.assertFalse(self.state.exists());self.assertFalse(r['project_state_created'])
     def test_full_exact_presealed_oracle_cannot_be_skipped(self):
-        self.oracle.write_text("import sys,json\nsys.path.insert(0,'/work')\nfrom a import first\nfrom b import second\nprint(json.dumps({'checks':[{'id':'value','passed':first.value()+second.value()==10}]}))\n")
+        self.oracle.write_text("import sys,json\nfrom a import first\nfrom b import second\nprint(json.dumps({'checks':[{'id':'value','passed':first.value()+second.value()==10}]}))\n")
         s=self.start(('a/first.py','b/second.py'));self.assertEqual(s['mode'],'complex')
         pl=dict(modules=[dict(id='one',paths=['a/first.py'],responsibility='Provider'),dict(id='two',paths=['b/second.py'],responsibility='Consumer')],
           links=[dict(provider='one',consumer='two',contract='Provide reviewed numeric result')],unknowns=[],
@@ -125,7 +133,7 @@ class Adaptive(unittest.TestCase):
     def test_javascript_adapter_actual_node_oracle(self):
         import shutil
         if not shutil.which('node'):self.skipTest('node locally unavailable')
-        self.oracle.write_text("const value=require('/work/entry.js');process.stdout.write(JSON.stringify({checks:[{id:'value',passed:value()===5}]}));\n")
+        self.oracle.write_text("const value=require(require('path').join(process.env.CPC_WORK,'entry.js'));process.stdout.write(JSON.stringify({checks:[{id:'value',passed:value()===5}]}));\n")
         s=self.task('start','--kind','change','--repo',self.repo,'--brief','Improve bounded numeric behavior','--write','entry.js',
                    '--oracle',self.oracle,'--oracle-kind','javascript','--check','value','--accept-local-supervisor')
         self.assertEqual(s['route']['capabilities'],['candidate.javascript.syntax','oracle.javascript'])
@@ -151,6 +159,38 @@ class Adaptive(unittest.TestCase):
         r=self.task('result','--card',card,'--file','alpha.py='+str(file),state=False)
         self.assertEqual(r['decision'],'candidate');self.rcpt.write_text(json.dumps(r))
         s=self.task('submit','--receipt',self.rcpt,'--observed-worker','current-host','--accept-local-supervisor');self.assertEqual(s['phase'],'awaiting_verification')
+    def test_python_projection_import_without_host_path_or_site_hooks(self):
+        from roadmap.task_capabilities import oracle_runner
+        self.state.mkdir()
+        host=self.root/'host-injection';host.mkdir()
+        (host/'alpha.py').write_text('raise RuntimeError("injected host module")')
+        (host/'outside_marker.py').write_text('raise RuntimeError("injected host module")')
+        oracle=b'''import os,sys,json,importlib.util
+from pathlib import Path
+import alpha
+work=Path(os.environ["CPC_WORK"]).resolve()
+assert Path.cwd().resolve()==work
+assert Path(alpha.__file__).resolve()==work/"alpha.py"
+assert sys.flags.isolated and sys.flags.no_site and sys.flags.ignore_environment
+assert "PYTHONPATH" not in os.environ
+assert importlib.util.find_spec("outside_marker") is None
+assert "pth_executed" not in os.environ
+assert work in [Path(p).resolve() for p in sys.path if p]
+assert Path(__file__).resolve().parent not in [Path(p).resolve() for p in sys.path if p]
+assert sum(Path(p).resolve()==work for p in sys.path if p)==1
+try:
+    (work/"alpha.py").write_text("bad")
+except OSError:
+    pass
+else:
+    raise AssertionError("projection unexpectedly writable")
+print(json.dumps({"checks":[{"id":"value","passed":alpha.value()==5}]}))
+'''
+        with patch.dict(os.environ,{'PYTHONPATH':str(host),'PYTHONHOME':str(host)}):
+            v=oracle_runner('oracle.python',self.repo,self.state,{'alpha.py':b'def value(): return 5\n',
+                'injected.pth':b'import os; os.environ["pth_executed"]="1"\n'},oracle,['value'])
+        self.assertTrue(v['passed'],v)
+
     def test_guard_unavailable_blocks_no_weaker_upgrade(self):
         from types import SimpleNamespace
         from roadmap import task as module

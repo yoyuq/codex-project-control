@@ -40,3 +40,30 @@ Node CommonJS oracle 类似使用 `process.env.CPC_WORK || '/work'`。候选仅�
 - 当前以 Windows 11 AMD64/Python3.12/Node26/Git for Windows 原生验证；其他 Windows 版本需实际探针。未验证 Windows 打包安装器 wheel 原生安装（没有现成离线 setuptools/wheel），源码 CLI 可直接运行，不安装系统组件。原生 Codex/Claude 会话自动派工仍未实现。
 
 参考官方 API：[AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)、[Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)、[Job limits](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information)、[Node CLI](https://nodejs.org/api/cli.html)。
+
+### Portable frozen oracle import contract (RC3)
+
+Both Linux and Windows expose the **read-only, exact candidate projection** through
+`CPC_WORK` and set it as the verifier's current directory. A trusted Python
+launcher adds exactly that directory behind the standard library on the isolated
+interpreter path (`-I -B -S`); no host PYTHONPATH, PYTHONHOME, site packages,
+.pth execution, or oracle directory is imported automatically. A pre-sealed
+Python script can simply `import alpha` when alpha.py is among its projected
+files. To read data or choose paths, use `Path(os.environ["CPC_WORK"])`.
+Node CommonJS oracles must use `require(path.join(process.env.CPC_WORK, "entry.js"))`.
+Do not hard-code Linux /work in a cross-platform oracle. The verifier does
+not create C:\work, mount a drive, rewrite oracle bytes or grant host access.
+The actual token, AppContainer guards, Job and read-only/network probes still
+run unchanged. This is not a hostile-oracle or full OS-isolation guarantee.
+
+Windows Job accounting can include rejected process-association attempts. The
+probe still requires failed child creation and no child marker; the Job's
+active-process limit remains one, kill-on-close and no breakaway must verify
+before resume. After root exit, a bounded two-second polling period reconciles
+asynchronous accounting, but acceptance still requires **zero active processes**
+and total association attempts in the original allowed range. Otherwise the
+guard fails closed. This does not classify a nonzero active count as harmless.
+For disposable test repositories, explicitly set repository-local line ending
+policy. CPC intentionally excludes global Git configuration; fixture-specific
+Git configuration must match that policy. Never change the original repo to
+bypass its dirty-checkout gate.
