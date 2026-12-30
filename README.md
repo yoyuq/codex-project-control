@@ -1,6 +1,6 @@
 # Codex Project Control：v2.0.0
 
-[自主交付整改交接与验收清单](docs/autonomy/README.md) · M1 复核中，M2、M3 待重新验收。
+[自主交付整改交接与验收清单](docs/autonomy/README.md) · [统一需求入口与验收范围](docs/autonomy/SUPERVISOR.md) · [M1–M3 复验](docs/autonomy/REVALIDATION.md)
 
 这套工作流不需要 Dot 账户。核心处理 Git 固定基线、需求证据、独立计划复核、任务交接、候选登记和受守卫的投影验证。Codex 和 Claude Code 用项目说明接入同一套规则，也可以用人工或本地进程传递同一种 JSON 文件。
 
@@ -25,6 +25,10 @@
 ## Windows 原生兼容候选
 
 [Windows 原生使用与能力边界](docs/windows-native.zh-CN.md)：原生控制器、静态证据、候选准备，以及受 AppContainer / Job Object 实际探针约束的 Python 与 Node scoped oracle；缺少可验证守卫则明确阻断。
+
+## 统一需求入口
+
+已获授权的宿主可以直接提交 `cpc run --brief "修复容量边界，fits(5, 5) == True，补回归测试" --accept-local-supervisor`。多项业务修复使用预先配置的 `--team`，总控选择单需求或项目执行，保存状态，核查交付。默认导出补丁。见 [接入、恢复与限制](docs/autonomy/SUPERVISOR.md)。
 
 ## 单需求自主交付
 

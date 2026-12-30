@@ -50,6 +50,7 @@ def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
     if not args or args in (["--help"], ["-h"]):
         print("CPC portable workflow\n"
+              "  run                             route a brief, resume or verify its delivery\n"
               "  project                         manage reviewed Python requests and integration\n"
               "  auto / pause / cancel          persistent single Python repair and checked delivery\n"
               "  start / status / resume        supervised host coordination\n"
@@ -71,6 +72,9 @@ def main(argv=None):
     if args == ["capabilities"]:
         print(json.dumps(capabilities(), sort_keys=True))
         return 0
+    if args[0]=='run':
+        from .supervisor import main as supervise
+        return supervise(args[1:])
     if args[0]=='project':
         from .project_flow import main as managed
         return managed(args[1:])

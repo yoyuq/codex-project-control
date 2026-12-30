@@ -315,6 +315,7 @@ def initialize(args, root):
          'expected exact project root')
     host=host_adapter.identity(args.host,repo,root)
     reviewer=host_adapter.identity(args.reviewer,repo,root)
+    need((host,reviewer)==getattr(args,'expected_roles',(host,reviewer)),'configured roles changed during intake')
     need(not host or not reviewer or host['digest']!=reviewer['digest'],'reviewer must be separate from implementation')
     identity=dict(repo=str(repo),brief=args.brief,host=host,reviewer=reviewer,
                   target_mode='workspace' if args.apply else 'patch')
@@ -328,6 +329,7 @@ def initialize(args, root):
     need({p.name for p in root.iterdir()}=={'.task.lock'},'fresh supervisor directory required')
     flow=dict(**identity,schema=SCHEMA,pin=workspace.head(repo),request_id=sha([str(root),identity]),
               state=str(root),attempts=0,history=[],review_kind='external-review' if reviewer else 'ast-policy')
+    need(flow['pin']==getattr(args,'expected_pin',flow['pin']),'baseline moved during intake')
     record(root,flow,'queued','discover_contract','Request recorded.')
     return flow
 

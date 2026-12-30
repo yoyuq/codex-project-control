@@ -1,6 +1,8 @@
 # CPC 自主交付整改交接
 
-最新 Windows 隔离故障复盘、三轮压力测试和全仓结果见 [Windows 隔离验证器](WINDOWS-GUARD.md)。下文为 `9ba58af` 及以前的记录。
+当前入口见 [统一总控与验收范围](SUPERVISOR.md)。
+
+此前的 Windows 隔离故障复盘、三轮压力测试和全仓结果见 [Windows 隔离验证器](WINDOWS-GUARD.md)。下文为 `9ba58af` 及以前的记录。
 
 **此前整改基于 `workflow/autonomy-m1-checkpoint` 的 `48cecf1`。** 此前验收见 [跨平台验证与三轮业务演练](VALIDATION.md)。变更见 [内容适配与验收记录](CONTENT.md)，此前的三阶段能力和测试见 [M1–M3 复验报告](REVALIDATION.md)。以下保留检查点时的分析、原始问题与验收要求，便于追溯。
 
