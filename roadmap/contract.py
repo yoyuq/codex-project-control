@@ -77,7 +77,31 @@ def examples(path, fn, files):
             continue
     companion = 'tests/test_' + PurePosixPath(path).stem + '.py'
     if files.get(companion):
-        for node in ast.walk(ast.parse(files[companion])):
+        tree=ast.parse(files[companion])
+        # Only unconditional assertions in discovered test methods may supply new
+        # examples. Do not infer a contract from helpers or dead branches.
+        module=path[:-3].replace('/','.')
+        imported=any(isinstance(n,ast.ImportFrom) and not n.level and n.module==module
+                     and any(a.name==fn.name and a.asname in (None,fn.name) for a in n.names)
+                     for n in tree.body)
+        direct={stmt.value for cls in tree.body if isinstance(cls,ast.ClassDef)
+                and len(cls.bases)==1 and ast.unparse(cls.bases[0]) in ('TestCase','unittest.TestCase')
+                for method in cls.body if isinstance(method,ast.FunctionDef) and method.name.startswith('test')
+                for stmt in method.body if isinstance(stmt,ast.Expr)}
+        for node in ast.walk(tree):
+            if (imported and node in direct and isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute)
+                    and isinstance(node.func.value,ast.Name) and node.func.value.id=='self'
+                    and node.func.attr=='assertEqual' and len(node.args) in (2,3)):
+                left,right=node.args[:2]
+                for call,expected in ((left,right),(right,left)):
+                    if not isinstance(call,ast.Call) or not isinstance(call.func,ast.Name):
+                        continue
+                    try:
+                        case=literals(call,expected,fn.name)
+                    except (TypeError,ValueError):
+                        continue
+                    if case:
+                        cases.append(dict(**case,evidence=companion,line=node.lineno))
             if not isinstance(node, ast.Assert):
                 continue
             t = node.test
@@ -108,6 +132,17 @@ def analyze(path,text,files):
     return [dict(path=path,function=fn.name,cases=examples(path,fn,files),
                  description=ast.get_docstring(fn) or '') for fn in nodes
             if isinstance(fn,ast.FunctionDef) and not fn.decorator_list]
+
+
+def _collect_example(item,line,name,label,i):
+    try:
+        check=ast.parse(line.strip().removeprefix('assert '),mode='eval').body
+        if isinstance(check,ast.Compare) and len(check.ops)==1 and isinstance(check.ops[0],ast.Eq):
+            case=literals(check.left,check.comparators[0],name)
+            if case:
+                item['cases'].append(dict(case,evidence=label,line=i))
+    except (SyntaxError,ValueError,TypeError):
+        return
 
 
 def discover(repo, pin, brief, choose=None, answer=None, knowledge=None, *, trace=False):
@@ -142,19 +177,17 @@ def discover(repo, pin, brief, choose=None, answer=None, knowledge=None, *, trac
         item = options[0]
     path, name = item['path'], item['function']
     need(len([v for v in options if v['path']==path and v['function']==name]) == 1, 'duplicate function')
+    item=dict(item,cases=list(item['cases']))
     by_input = {}
     # An explicit example from the original brief or clarification has provenance
     # separate from the candidate. Only literal calls, never eval or executable text.
     for label, text in [('brief',brief),('clarification',answer or '')]:
+        from .obligations import split, unformat
         for i,line in enumerate(text.splitlines(),1):
-            try:
-                check=ast.parse(line.strip().removeprefix('assert '),mode='eval').body
-                if isinstance(check,ast.Compare) and len(check.ops)==1 and isinstance(check.ops[0],ast.Eq):
-                    case=literals(check.left,check.comparators[0],name)
-                    if case:
-                        item['cases'].append(dict(case,evidence=label,line=i))
-            except (SyntaxError,ValueError,TypeError):
+            if '==' not in line:
                 continue
+            for clause in split(line):
+                _collect_example(item,unformat(clause),name,label,i)
     for case in item['cases']:
         key = sha(case['args'])
         if key in by_input and sha(by_input[key]['expected']) != sha(case['expected']):
@@ -212,19 +245,15 @@ except AssertionError:
 checks.append(dict(id='regression',passed=ok))
 '''
     if include_test and scope.get('write_test',True):
-        script += f"""tests = runpy.run_path({plan['test']!r})
-for key in sorted(tests):
-    if key.startswith('test_') and callable(tests[key]):
-        try:
-            result = tests[key]()
-        except AssertionError:
-            checks.append(dict(id='regression', passed=False))
-            break
-else:
-    checks.append(dict(id='regression', passed={plan['test_name']!r} in tests))
-"""
+        from .test_adapter import script as test_script, catalog
+        selection=plan.get('impact',{}).get('suites',{}).get(plan['test'],catalog(plan['test'],''))
+        script+=test_script(plan['test'],selection,'regression',plan['test_name'])
     if include_test:
         for i,(path,line) in enumerate(sorted(scope.get('documents',{}).items())):
+            old=scope.get('intent',{}).get('replace_lines',{}).get(path)
+            if old is not None:
+                script+=f"lines=open({path!r},encoding='utf8').read().splitlines()\nchecks.append(dict(id='document_{i}',passed=lines.count({line!r})==1 and {old!r} not in lines))\n"
+                continue
             script+=f"checks.append(dict(id='document_{i}',passed={line!r} in open({path!r},encoding='utf8').read().splitlines()))\n"
         from .impact import script as affected_script
         script+=affected_script(plan)

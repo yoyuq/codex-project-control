@@ -102,6 +102,11 @@ def scoped_analysis(metadata,cache):
             try:tree=ast.parse(text)
             except SyntaxError:
                 signals.append('python_source_requires_deeper_analysis');continue
+            from .organization_dynamic import scoped_loaders
+            for target in scoped_loaders(tree,path).values():
+                base=target.replace('.','/') if target else ''
+                if not target or len({base+'.py',base+'/__init__.py'} & paths)!=1:
+                    signals.append('dynamic_import_requires_deeper_analysis')
             for node in ast.walk(tree):
                 if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and RISK.search(node.name.replace('_',' ')):
                     signals.append('sensitive_source_declaration')
@@ -121,9 +126,6 @@ def scoped_analysis(metadata,cache):
                                 signals.append('unresolved_scoped_relative_import')
                     elif node.module and node.module.split('.')[0] not in sys.stdlib_module_names and not known(node.module):
                         signals.append('unresolved_scoped_import')
-                elif isinstance(node,ast.Call) and (isinstance(node.func,ast.Name) and node.func.id=='__import__' or
-                     isinstance(node.func,ast.Attribute) and node.func.attr=='import_module'):
-                    signals.append('dynamic_import_requires_deeper_analysis')
         elif suffix in ('.js','.mjs','.cjs'):
             imports=re.findall(r"(?:require\s*\(\s*|from\s+|import\s*)['\"]([^'\"]+)['\"]",text)
             from posixpath import normpath

@@ -330,6 +330,26 @@ def resolve_python(docs, names):
     return rows, unknown
 
 
+def scoped_loaders(tree, path):
+    """Map explicit importlib calls to absolute literals or None for unresolved calls."""
+    aliases={'import_module','__import__'}
+    for node in ast.walk(tree):
+        if isinstance(node,ast.ImportFrom) and node.module=='importlib':
+            aliases.update(a.asname or a.name for a in node.names if a.name=='import_module')
+    calls={n:None for n in ast.walk(tree) if isinstance(n,ast.Call)
+           and (isinstance(n.func,ast.Name) and n.func.id in aliases
+                or isinstance(n.func,ast.Attribute) and n.func.attr=='import_module')}
+    if calls:
+        doc=dict(tree=tree,path=path,blob=None,name=path[:-3].replace('/','.').removesuffix('.__init__'),
+                 is_pkg=path.endswith('/__init__.py'))
+        rows,_=resolve_python([doc],{})
+        for _,call,origin,value,_,kind in rows:
+            if (call in calls and kind=='importlib.import_module' and origin is None
+                    and DOTTED.fullmatch(value)):
+                calls[call]=value
+    return calls
+
+
 def add_relations(docs, names, modules, fingerprint, short, lease):
     raw, unknown = resolve_python(docs, names)
     relations = {}

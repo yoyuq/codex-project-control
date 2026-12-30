@@ -4,11 +4,12 @@ import hashlib
 from pathlib import PurePosixPath
 import sys
 
+from .organization_dynamic import scoped_loaders
 from .knowledge import direct_import_targets
 from .requirement_intake import read_blobs
 from .task import atomic, read_json, sha, need
 
-VERSION = ['python-literal-v1', *sys.version_info[:2]]
+VERSION = ['python-literal-v4', *sys.version_info[:2]]
 
 
 class Snapshot:
@@ -38,18 +39,23 @@ class Snapshot:
         module=path[:-3].replace('/','.').removesuffix('.__init__')
         imports=[]
         unknown=False
+        dynamic=[]
         try:
-            for n in ast.walk(ast.parse(data.decode('utf8'))):
+            tree=ast.parse(data.decode('utf8'))
+            for target in scoped_loaders(tree,path).values():
+                if target is None:
+                    unknown=True
+                else:
+                    dynamic.append(target)
+            for n in ast.walk(tree):
                 if isinstance(n,ast.Import):
                     imports.extend([0,a.name,[]] for a in n.names)
                 elif isinstance(n,ast.ImportFrom):
                     imports.append([n.level,n.module or '',[a.name for a in n.names]])
                     unknown |= any(a.name=='*' for a in n.names)
-                elif isinstance(n,ast.Call) and getattr(n.func,'id',getattr(n.func,'attr','')) in ('__import__','import_module'):
-                    unknown=True
         except (UnicodeError,SyntaxError,ValueError):
             unknown=True
-        return dict(module=module,imports=imports,package=package,unknown=unknown)
+        return dict(module=module,imports=imports,package=package,unknown=unknown,dynamic=dynamic)
 
     def read(self,repo,pin,selected):
         self.stats['pin']=pin
@@ -61,7 +67,11 @@ class Snapshot:
             p,h,size=row
             cached=self.get('b-'+h)
             if isinstance(cached,str):
-                raw=bytes.fromhex(cached)
+                try:
+                    raw=bytes.fromhex(cached)
+                except ValueError:
+                    missing.append(row)
+                    continue
                 if len(raw)==size and hashlib.new('sha1' if len(h)==40 else 'sha256',
                         b'blob '+str(size).encode()+b'\0'+raw).hexdigest()==h:
                     data[p]=raw
@@ -81,6 +91,15 @@ class Snapshot:
             facts[path]=row
         paths={f['module']:p for p,f in facts.items()}
         self.edges={p:{paths[m] for m in direct_import_targets(f,paths)} for p,f in facts.items()}
+        for p,deps in self.edges.items():
+            for target in facts[p]['dynamic']:
+                candidates=[q for q,f in facts.items() if f['module']==target]
+                if len(candidates)==1:
+                    deps.add(candidates[0])
+                else:
+                    facts[p]['unknown']=True
+            deps.update(str(parent/'__init__.py') for parent in PurePosixPath(p).parents
+                        if parent.parts and str(parent/'__init__.py') in facts and str(parent/'__init__.py')!=p)
         self.stats['unknown']=sorted(p for p,f in facts.items() if f['unknown'])
         return [data[p] for p,_,_ in selected]
 

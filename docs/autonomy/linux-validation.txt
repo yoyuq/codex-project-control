@@ -1,0 +1,39 @@
+CPC-BOOT
+Linux (none) 6.12.123-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-12-19 22:42:30 x86_64 Linux
+uid=1000(tester) gid=1000(tester) groups=1000(tester)
+git version 2.49.1
+Python 3.12.16
+bubblewrap 0.12.0
+CompletedProcess(args=['/usr/bin/bwrap', '--unshare-user', '--unshare-pid', '--unshare-ipc', '--disable-userns', '--die-with-parent', '--cap-drop', 'ALL', '--clearenv', '--setenv', 'PATH', '/usr/bin', '--setenv', 'LC_ALL', 'C.UTF-8', '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin', '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64', '--proc', '/proc', '--ro-bind', '/tmp', '/work', '--chdir', '/work', '--', '/usr/bin/python3', '-I', '-S', '-c', 'print(42)'], returncode=0, stdout=b'42\n', stderr=b'')
+test_real_restart_keeps_existing_jobs (test_autonomy_project.UnifiedProject.test_real_restart_keeps_existing_jobs) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_independent_guard_and_full_approved_projection (test_implementation_consumer.Consumer.test_independent_guard_and_full_approved_projection) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_invalid_guarded_closure_quarantines (test_implementation_consumer.Consumer.test_invalid_guarded_closure_quarantines) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_large_consumer_uses_guarded_stdin_only_with_explicit_policy (test_implementation_consumer.Consumer.test_large_consumer_uses_guarded_stdin_only_with_explicit_policy) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_missing_consumer_guard_never_applies_or_retries (test_implementation_consumer.Consumer.test_missing_consumer_guard_never_applies_or_retries) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_failed_baseline_never_writes_candidate (test_implementation_provider.GuardedProvider.test_failed_baseline_never_writes_candidate) ... warning: templates not found in /usr/share/git-core/templates
+warning: templates not found in /usr/share/git-core/templates
+ok
+test_failed_validation_quarantines_without_rebound (test_implementation_provider.GuardedProvider.test_failed_validation_quarantines_without_rebound) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_guard_and_independent_consumer_rebind (test_implementation_provider.GuardedProvider.test_guard_and_independent_consumer_rebind) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_large_file_needs_explicit_stdin_and_is_not_echoed (test_implementation_provider.GuardedProvider.test_large_file_needs_explicit_stdin_and_is_not_echoed) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_portable_full_guarded_roundtrip (test_portable_exchange.Portable.test_portable_full_guarded_roundtrip) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_symlink_alias_preserves_exact_root (test_windows_portability.GitRootAndEolTest.test_symlink_alias_preserves_exact_root) ... ok
+test_do_not_follow_dangling_target_symlink (test_install.InstallTest.test_do_not_follow_dangling_target_symlink) ... warning: templates not found in /usr/share/git-core/templates
+ok
+test_receipt_symlink_rejected_when_host_can_create_it (test_adaptive_task.Adaptive.test_receipt_symlink_rejected_when_host_can_create_it) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 425.545s
+
+OK
+CPC-END-0
+[  438.080544] reboot: Power down

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 from types import SimpleNamespace
 
 from .knowledge_adapter import Snapshot
@@ -24,16 +25,27 @@ READ_ONLY = obligations.READ_ONLY
 def mirror(repo, pin, root):
     copy = root/'checkout'
     if not copy.exists():
-        env = local_git_env() | {'GIT_ALLOW_PROTOCOL':'file'}
+        env = local_git_env()
         scratch = root/'checkout.tmp'
         if scratch.exists():
             # Never discard an orphaned checkout after a crash.
             scratch=root/('checkout.'+os.urandom(8).hex()+'.tmp')
-        for args in (['clone','--local','--no-hardlinks','--no-checkout','--template=','--',str(repo),str(scratch)],
-                     ['-C',str(scratch),'-c','core.autocrlf=false','checkout','--detach',pin]):
-            proc = subprocess.run([local_git_executable(),'-c','core.hooksPath='+str(root/'no-hooks'),*args],
-                                  env=env,capture_output=True,timeout=90)
-            need(not proc.returncode,'could not create clean pinned local mirror')
+        # Copy only reachable objects. Direct plumbing avoids transport helpers,
+        # hard links, hooks and accidental reuse of another checkout's refs.
+        def git(*args,stdin=None,stdout=subprocess.PIPE,data=None):
+            proc=subprocess.run([local_git_executable(),'-c','core.hooksPath='+os.devnull,
+                                 '-c','core.fsmonitor=false',*args],env=env,stdin=stdin,
+                                stdout=stdout,stderr=subprocess.PIPE,input=data,timeout=120)
+            need(not proc.returncode,'pinned Git copy failed: '+proc.stderr.decode('utf8','replace')[-300:])
+            return proc.stdout
+        need(re.fullmatch('[0-9a-f]{40}|[0-9a-f]{64}',pin),'invalid mirror revision')
+        git('init','-q','--template=','--object-format='+('sha256' if len(pin)==64 else 'sha1'),str(scratch))
+        with tempfile.TemporaryFile(dir=root) as pack:
+            git('-C',str(repo),'pack-objects','--revs','--stdout',data=(pin+'\n').encode(),stdout=pack)
+            pack.seek(0)
+            git('-C',str(scratch),'index-pack','--stdin',stdin=pack)
+        git('-C',str(scratch),'-c','core.autocrlf=false','checkout','--detach',pin)
+        need(task.exact_checkout(scratch)[0]==pin,'copied checkout differs from requested revision')
         scratch.rename(copy)
     reject_reparse(copy)
     need(not copy.is_symlink() and task.exact_checkout(copy)[0]==pin,'mirror baseline changed')
@@ -161,9 +173,15 @@ def drive(root,flow,original,authorized):
             phase=state['phase']
             flow['attempts']=state['epoch']
             if phase=='awaiting_implementation':
+                if state['epoch']>1:
+                    from .project_metrics import event
+                    event('retry',epoch=state['epoch'])
                 record(root,flow,'implementing','prepare_candidate','Preparing a bounded candidate.')
                 card=task.current_card(inner,state)
-                if flow['host']:
+                if state['epoch']==1 and flow.get('retained'):
+                    changed=flow['retained']['source']
+                    need(rawsha(changed.encode())==flow['retained']['digest'],'retained source changed')
+                elif flow['host']:
                     response=host_adapter.invoke(flow['host'],'implement',dict(
                         brief=flow['brief'],plan=plan,original=source,
                         providers=flow.get('providers',{}),input_commit=flow['pin'],epoch=state['epoch'],
@@ -297,7 +315,7 @@ def initialize(args, root):
         identity['message_id']=args.request_id
     if (root/'flow.json').exists():
         flow=task.read_json(root/'flow.json')
-        need(all(flow[k]==v for k,v in identity.items()),'state belongs to a different request')
+        need(flow.get('message_id')==args.request_id and all(flow[k]==v for k,v in identity.items()),'state belongs to a different request')
         return flow
     need({p.name for p in root.iterdir()}=={'.task.lock'},'fresh supervisor directory required')
     flow=dict(**identity,schema=SCHEMA,pin=workspace.head(repo),request_id=sha([str(root),identity]),
@@ -307,7 +325,7 @@ def initialize(args, root):
 
 
 def run(args):
-    if args.op=='auto' and re.search(r'不(?:要)?写入|仅生成补丁|只(?:给|要)补丁|patch only|do not apply',args.brief,re.I):
+    if args.op=='auto' and re.search(r'不(?:要)?写入|仅生成补丁|只(?:给|要|生成)补丁|patch only|do not apply',args.brief,re.I):
         args.apply=False
     if args.op=='auto' and READ_ONLY.search(args.brief):
         return dict(phase='host_read_only',next_action='answer_request',project_state_created=False)
@@ -341,6 +359,9 @@ def run(args):
             return report(flow)
         if args.op=='resume':
             if args.answer is not None:
+                from .obligations import DENY, ONLY, ACTION
+                need(not any(regex.match(args.answer.strip()) for regex in (DENY,ONLY,ACTION))
+                     and not READ_ONLY.search(args.answer),'clarification cannot change the requested scope')
                 need(flow['phase']=='waiting_user' and 'plan' not in flow and task.plain(args.answer,2000)
                      and not DENIED_TEXT.search(args.answer),'no matching pending clarification')
                 flow.setdefault('clarifications',[]).append(dict(question=flow.pop('question'),answer=args.answer))

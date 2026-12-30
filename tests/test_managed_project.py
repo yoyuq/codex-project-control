@@ -91,6 +91,51 @@ class Managed(unittest.TestCase):
         self.assertEqual(proc.returncode,rc,(proc.stdout.decode(),proc.stderr.decode(errors='replace')))
         return json.loads(proc.stdout)
 
+    def test_reader_replanned_after_writer(self):
+        source=self.repo/'alpha.py'
+        source.write_bytes(b'from beta import beta\n'+source.read_bytes())
+        subprocess.check_call(['git','-c','user.name=Test','-c','user.email=test@example.org',
+                               'commit','-qam','reader'],cwd=self.repo)
+        self.state=self.tmp/'dependent'
+        self.cli('init','--examiner',str(self.tmp/'examiner.py'),'--integrator',str(self.tmp/'integrator.py'))
+        for n,fn in [('A','alpha'),('B','beta')]:
+            self.cli('add','--id',n,'--brief','fix '+fn)
+        result=self.cli('run','--jobs','2')
+        a,b=result['lanes'].values()
+        self.assertEqual(a['inputs'],{'B':b['job']})
+        self.assertEqual([a['generation'],b['generation']],[2,1])
+        plan=json.loads((self.state/'requests/A.2/flow.json').read_bytes())
+        self.assertIn('x <= 4',plan['providers']['beta.py'])
+        self.assertEqual(self.cli('status'),result)
+
+    def test_shared_source(self):
+        alpha=self.repo/'alpha.py'
+        beta=self.repo/'beta.py'
+        alpha.write_bytes(alpha.read_bytes()+b'\n'+beta.read_bytes())
+        beta.unlink()
+        subprocess.check_call(['git','-c','user.name=Test','-c','user.email=test@example.org',
+                               'commit','-qam','shared module'],cwd=self.repo)
+        self.state=self.tmp/'shared'
+        actor=self.tmp/'shared_exam.py'
+        actor.write_text(INTEGRATE.replace("==len(p['plans'])","==1")+'\nprint(json.dumps(r))\n')
+        self.cli('init','--examiner',str(self.tmp/'examiner.py'),'--integrator',str(actor))
+        for n,fn in [('A','alpha'),('B','beta')]:
+            self.cli('add','--id',n,'--brief','fix '+fn)
+        result=self.cli('run','--jobs','2')
+        a,b=result['lanes'].values()
+        self.assertEqual(b['inputs'],{'A':a['job']})
+        self.assertEqual(b['generation'],2)
+        self.assertEqual(self.cli('run'),result)
+        stats=[json.loads(f.read_bytes()) for f in (self.state/'metrics').glob('*.json')]
+        self.assertEqual(len(stats),2)
+        self.assertEqual(sum(row['replans'] for row in stats),1)
+        self.assertEqual(sum(row['calls'].get('integrate',0) for row in stats),1)
+        self.assertTrue(any(not row['scan'] and not row['calls'] for row in stats))
+        patch=Path(result['final']['patch'])
+        subprocess.check_call(['git','apply','--check',str(patch)],cwd=self.repo)
+        for fn in ['alpha','beta']:
+            self.assertIn('test_'+fn+'_regression',patch.read_text())
+
     def test_delivery(self):
         self.cli('add','--id','A','--brief','fix alpha wait','--mode','full')
         self.cli('add','--id','B','--brief','fix beta')
@@ -151,6 +196,9 @@ class Managed(unittest.TestCase):
               'provider_bytes',c['context_bytes'],'retries',sum(l['retries'] for l in (a,b,c)))
         Path(serial['final']['patch']).write_bytes(b'drift')
         self.cli('run',rc=2)
+        drift=self.cli('status')
+        self.assertIsNone(drift['final'])
+        self.assertEqual(drift['phase'],'delivery_drift')
 
     def test_controls(self):
         self.cli('add','--id','A','--brief','fix alpha')

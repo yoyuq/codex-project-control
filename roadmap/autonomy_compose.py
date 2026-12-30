@@ -167,7 +167,7 @@ def _preservation(repo, lane, base_commit, base_tree, preservation):
     return set(paths)
 
 
-def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_tests=None, upstream=None):
+def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_tests=None, upstream=None, reviewed_docs=None, serial=None):
     """Combine all required ledger-approved lanes with one active common base."""
     _commit_tree(repo, base_commit, base_tree)
     expected = _unique_tags(expected_lane_ids, "expected lanes")
@@ -178,13 +178,18 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_
     replacements = {}
     additions = set()
     reviewed_tests = reviewed_tests or {}
+    reviewed_docs = reviewed_docs or {}
+    require(set(reviewed_docs) <= expected, 'unexpected document owner')
     require(set(reviewed_tests) <= expected, 'unexpected test owner')
     upstream = upstream or {}
     require(set(upstream) <= expected, 'unknown downstream task')
     deltas = {}
     approved = []
     preservation_scopes = {}
-    for lane in sorted(lanes, key=lambda x: x['id']):
+    owners={}
+    def order(name):
+        return (len(upstream.get(name,())) if serial else 0,name)
+    for lane in sorted(lanes, key=lambda x: order(x['id'])):
         required = {'id', 'phase', 'commit', 'tree', 'base_commit', 'base_tree',
                     'paths', 'acceptance', 'impact_unknowns'}
         require(required <= set(lane) <= required | {'preservation', 'job_id'}, "invalid lane facts")
@@ -211,7 +216,9 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_
             path = reviewed_tests[lane['id']]
             require((lane_base == base_commit or lane['id'] in upstream) and all(safe(p) for p in lane['paths']),
                     'new tests require the current baseline and safe paths')
-            check_pair(lane['paths'], path)
+            docs=reviewed_docs.get(lane['id'],[])
+            require(all(p in lane['paths'] and p.endswith(('.txt','.md')) for p in docs),'invalid companion document')
+            check_pair([p for p in lane['paths'] if p not in docs], path)
             added.add(path)
             additions.add(path)
         delta = _diff(repo, lane_base, commit, added)
@@ -220,7 +227,11 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_
         require(type(paths) is list and all(type(p) is str for p in paths)
                 and len(paths) == len(set(paths)) and bool(delta) and set(paths) == set(delta),
                 "lane changed paths differ from ledger-approved paths")
-        require(not (replacements.keys() & delta.keys()), "lane write paths overlap")
+        for path in delta:
+            if path in owners:
+                require(serial and path in serial.get(lane['id'],())
+                        and owners[path] in upstream.get(lane['id'],()), "lane write paths overlap")
+            owners[path]=lane['id']
         replacements.update(delta)
         deltas[lane['id']] = delta
         facts = {'id': lane['id'], 'commit': commit, 'tree': tree,
@@ -247,7 +258,7 @@ def compose(repo, *, base_commit, base_tree, expected_lane_ids, lanes, reviewed_
         approved.append(facts)
     for item in approved:
         if 'providers' in item:
-            combined = {k:v for d in item['providers'] for k,v in deltas[d].items()}
+            combined = {k:v for d in sorted(item['providers'],key=order) for k,v in deltas[d].items()}
             require(_diff(repo, base_commit, item['input_commit'], additions)==combined,
                     'task input differs from exact combined upstream changes')
         closed = preservation_scopes.get(item['id'])

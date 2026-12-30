@@ -79,7 +79,7 @@ else:
 print(json.dumps(r))
 """)
         out=self.cli('auto','--brief','fix in_range, no new files','--host',host,rc=1)
-        self.assertEqual(out['phase'],'approval_wait')
+        self.assertEqual(out['phase'],'approval_wait',out)
         done=self.cli('resume')
         self.assertEqual(done['phase'],'completed')
         self.assertEqual(done['patch']['changed_paths'],['orders.py'])

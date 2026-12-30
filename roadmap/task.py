@@ -386,7 +386,8 @@ def submit(root,s,a):
         before=b'' if p==test and old['blob'] is None else decode_blob(s['cache'],old)
         proof=validate_change(SUFFIX[PurePosixPath(p).suffix.lower()],p,before,data,repo,root)
         if p in req.get('scope',{}).get('documents',{}):
-            need(data==before+b'\n\n'+req['scope']['documents'][p].encode()+b'\n','unexpected documentation edit')
+            from .obligations import document
+            need(data==document(req['scope']['intent'],p,before),'unexpected documentation edit')
         if p==test:validate_test(source,before,data,proof,s['metadata'],s['cache'])
         files.append((old,data));proofs.append(proof)
     signals=[v for p in proofs for v in p['signals']]

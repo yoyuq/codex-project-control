@@ -58,6 +58,41 @@ class JobAccounting(c.Structure):
 def require(value,reason):
     if not value:raise OSError(reason)
 
+class Trustee(c.Structure):
+    _fields_=[('multiple',PTR),('operation',w.DWORD),('form',w.DWORD),
+              ('kind',w.DWORD),('sid',PTR)]
+
+
+class Access(c.Structure):
+    _fields_=[('permissions',w.DWORD),('mode',w.DWORD),('inheritance',w.DWORD),
+              ('trustee',Trustee)]
+
+
+def grant_private(k,a,path,sid,*,scratch=False):
+    # SE_FILE_OBJECT, DACL_SECURITY_INFORMATION. Use the temporary SID directly
+    # to avoid network account resolution in icacls. Retain the inherited ACL.
+    from .windows_paths import reject_reparse
+    reject_reparse(path)
+    require(path.is_dir() and not any(path.iterdir()),'expected an empty private directory')
+    old=PTR()
+    new=PTR()
+    descriptor=PTR()
+    try:
+        err=a.GetNamedSecurityInfoW(str(path),1,4,None,None,c.byref(old),None,c.byref(descriptor))
+        require(err==0 and old.value,'private directory DACL unavailable: %s'%err)
+        rights=0x1200a9  # read and execute
+        if scratch:
+            rights|=0x10000 | 0x116  # delete and write
+        entry=Access(rights,1,3,Trustee(None,0,0,0,sid))
+        err=a.SetEntriesInAclW(1,c.byref(entry),old,c.byref(new))
+        require(err==0 and new.value,'private ACL creation failed: %s'%err)
+        err=a.SetNamedSecurityInfoW(str(path),1,4,None,None,new,None)
+        require(err==0,'private ACL grant failed: %s'%err)
+    finally:
+        if new:k.LocalFree(new)
+        if descriptor:k.LocalFree(descriptor)
+
+
 def api():
     if sys.platform!='win32':raise OSError('Windows process isolation unavailable')
     k=c.WinDLL('kernel32',use_last_error=True);a=c.WinDLL('advapi32',use_last_error=True);u=c.WinDLL('userenv',use_last_error=True)
@@ -73,9 +108,12 @@ def api():
     bind(k,'TerminateJobObject',[H,w.UINT]);bind(k,'TerminateProcess',[H,w.UINT])
     bind(k,'CreateProcessW',[S,w.LPWSTR,P,P,B,D,P,S,c.POINTER(StartupEx),c.POINTER(ProcessInfo)])
     bind(k,'ResumeThread',[H],D);bind(k,'WaitForSingleObject',[H,D],D);bind(k,'GetExitCodeProcess',[H,c.POINTER(D)])
+    bind(a,'GetNamedSecurityInfoW',[S,D,D,P,P,P,P,P],D)
+    bind(a,'SetNamedSecurityInfoW',[S,D,D,P,P,P,P],D)
+    bind(a,'SetEntriesInAclW',[D,c.POINTER(Access),P,c.POINTER(P)],D)
     bind(a,'OpenProcessToken',[H,D,c.POINTER(H)])
     bind(a,'GetTokenInformation',[H,c.c_int,P,D,c.POINTER(D)])
-    bind(a,'EqualSid',[P,P]);bind(a,'ConvertSidToStringSidW',[P,c.POINTER(w.LPWSTR)]);bind(a,'FreeSid',[P],P)
+    bind(a,'EqualSid',[P,P]);bind(a,'FreeSid',[P],P)
     bind(u,'CreateAppContainerProfile',[S,S,S,P,D,c.POINTER(P)],c.c_long)
     bind(u,'DeleteAppContainerProfile',[S],c.c_long)
     return k,a,u
@@ -262,12 +300,12 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
             'temporary capability-free AppContainer profile creation refused')
     created=True
     try:
-        value=w.LPWSTR()
-        require(a.ConvertSidToStringSidW(sid,c.byref(value)),'cannot resolve temporary AppContainer SID')
-        try:sid_text=value.value
-        finally:k.LocalFree(value)
         with tempfile.TemporaryDirectory(prefix='cpc-native-',dir=state) as tmp:
-            outer=Path(tmp);root=outer/'projected';root.mkdir();work=root/'work';work.mkdir()
+            outer=Path(tmp);root=outer/'projected';root.mkdir()
+            # Set inheritable access on the empty root. Only scratch receives Modify.
+            system=Path(os.environ['SYSTEMROOT'])
+            grant_private(k,a,root,sid)
+            work=root/'work';work.mkdir()
             outside=outer/'outside-canary.txt';outside.write_bytes(b'private fixture')
             probe_dir=root/'probe';probe_dir.mkdir();(probe_dir/'probe.txt').write_bytes(b'expected')
             runner=runtime_copy(root/'runtime')
@@ -277,16 +315,10 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
                 original=Path(exe('node',repo,state));reject_reparse(original)
                 executable=root/'runtime'/'node.exe';shutil.copyfile(original,executable)
             temp=root/'temp';temp.mkdir()
+            grant_private(k,a,temp,sid,scratch=True)
             for path,data in projection.items():
                 dest=work/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)
             check=root/('oracle.py' if key=='oracle.python' else 'oracle.cjs');check.write_bytes(oracle);probe=root/'probe.py';probe.write_text(PROBE,encoding='utf8')
-            reject_reparse(root)
-            system=Path(os.environ['SYSTEMROOT']);acl=system/'System32'/'icacls.exe'
-            def grant(path,rights):
-                res=subprocess.run([str(acl),str(path),'/grant','*'+sid_text+':(OI)(CI)('+rights+')','/T','/Q'],
-                                   capture_output=True,timeout=30,check=False)
-                require(res.returncode==0,'temporary scoped ACL grant refused')
-            grant(root,'RX');grant(temp,'M')
             env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(probe_dir),'CPC_OUTSIDE':str(outside),'CPC_CHILD_MARKER':str(temp/'child-ran.txt'),'CPC_REAL_WORK':str(work),
                  'CPC_FILES':json.dumps({p:hashlib.sha256(data).hexdigest() for p,data in projection.items()})}
             listeners=[]

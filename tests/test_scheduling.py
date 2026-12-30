@@ -45,6 +45,23 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(lanes['B']['phase'],'conflict')
         self.assertEqual(lanes['C']['phase'],'accepted')
 
+    def test_initializer_invalidation(self):
+        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        files={'pkg/__init__.py':b'FLAG=1','pkg/reader.py':b'def read(): pass'}
+        from unittest.mock import patch
+        import hashlib
+        def scan():
+            k=Snapshot(root,'package')
+            selected=[(p,hashlib.sha1(b'blob '+str(len(v)).encode()+b'\\0'+v).hexdigest(),len(v))
+                      for p,v in files.items()]
+            with patch('roadmap.knowledge_adapter.read_blobs',return_value=list(files.values())):
+                k.read(None,'pin',selected)
+            k.options('pkg/reader.py','',{},lambda *args:[])
+            return k.stats['reused']
+        self.assertEqual((scan(),scan()),(0,1))
+        files['pkg/__init__.py']=b'FLAG=2'
+        self.assertEqual(scan(),0)
+
     def test_incremental_contracts(self):
         tmp=Path(self.enterContext(tempfile.TemporaryDirectory()))
         repo=tmp/'app'

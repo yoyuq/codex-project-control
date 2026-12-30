@@ -1,5 +1,7 @@
 """Versioned orchestration of scoped and independently planned Python work in one project."""
 import argparse
+import ast
+import copy
 from contextlib import nullcontext
 import json
 from pathlib import Path
@@ -8,7 +10,7 @@ import subprocess
 import sys
 
 from . import autonomy_compose as composition
-from . import scheduling
+from . import project_metrics, scheduling, obligations, project_contract, impact
 from .knowledge_adapter import Snapshot
 from . import contract, delivery, host_adapter, single, task
 from .contract import Blocked
@@ -113,9 +115,14 @@ def approved(actor, action, data):
 def plan_lane(root, project, lane, repo, cache):
     path=lane_root(root,lane)
     actors=project['actors']
+    brief,intent=project_contract.effective(project,lane)
     if (path/'flow.json').exists():
         flow=read_json(path/'flow.json')
         need(flow['request_id']==lane['job'] and flow['pin']==project['pin'],'stale work plan')
+        plan=flow['plan']
+        need(flow['brief']==brief and plan['scope']==obligations.bind(intent,plan,single.read_original(repo,project['pin'],plan))
+             and flow['host']==actors['host'] and flow['reviewer']==actors['reviewer']
+             and flow['oracle_hash']==rawsha(contract.oracle(plan,True)), 'resumed plan changed')
         return flow
     if not actors['examiner'] or not actors['integrator']:
         raise Blocked('missing_host','Configure independent examiners before dispatch.')
@@ -124,21 +131,42 @@ def plan_lane(root, project, lane, repo, cache):
     choose=(lambda op,data:host_adapter.invoke(actors['host'],op,data)) if actors['host'] else None
     index=Snapshot(root/'knowledge',project['repo'],cache)
     try:
-        plan=contract.discover(repo,project['pin'],lane['brief'],choose,knowledge=index)
+        plan=contract.discover(repo,project['pin'],brief,choose,knowledge=index,trace=True)
     finally:
         lane['knowledge']=index.stats
+        project_metrics.event('scan',counts={k:index.stats[k] for k in ('hits','blob_reads','analyzed','reused')},
+                              unknown=len(index.stats['unknown']))
+    plan['documents']=intent['documents']
     originals=single.read_original(repo,project['pin'],plan)
+    plan['scope']=obligations.bind(intent,plan,originals)
+    for parent in project.get('requests',{}).values():
+        if lane['id'] in parent['jobs']:
+            for row in parent['allocation']['intent']['clauses']:
+                if (row['kind']=='behavior' and row['paths'] and
+                        lane['id'] in parent['allocation']['owners'][row['id']]):
+                    need(plan['path'] in row['paths'],'wrong source for parent request')
+    providers=project.get('providers',{}) | impact.context(repo,project['pin'],plan)
+    providers.pop(plan['path'],None)
     approval=None
     if lane['mode']=='full':
         approval=approved(actors['reviewer'],'review_plan',dict(job=lane['job'],plan=plan,
-                       brief=lane['brief'],paths=[plan['path'],plan['test']],
-                       operation='create' if originals[plan['test']] is None else 'append',
-                       required=['behavior','regression'],dependencies=lane['deps'],inputs=lane['inputs']))
-    flow=dict(schema=single.SCHEMA,managed=True,providers=project.get('providers',{}),plan=plan,pin=project['pin'],brief=lane['brief'],request_id=lane['job'],
+                       brief=brief,paths=[p for p in [plan['path'],plan['test'],*plan['documents']] if p in plan['scope']['paths']],
+                       operation='isolated' if not plan['scope']['write_test'] else 'create' if originals[plan['test']] is None else 'append',
+                       required=[c['text'] for c in intent['clauses']],dependencies=lane['deps'],inputs=lane['inputs']))
+    flow=dict(schema=single.SCHEMA,managed=True,providers=providers,plan=plan,pin=project['pin'],brief=brief,request_id=lane['job'],
               target_mode='patch',history=[],attempts=0,state=str(path),repo=str(repo),
               review_kind='external-review' if actors['reviewer'] else 'ast-policy',
               host=actors['host'],reviewer=actors['reviewer'],approval=approval,
               baseline_hash=rawsha(contract.oracle(plan,False)),oracle_hash=rawsha(contract.oracle(plan,True)))
+    if lane.get('reuse'):
+        old=lane['reuse']
+        record=read_json(lane_root(root,old)/'accepted.json')
+        need(sha(record)==old['seal'],'retained evidence drift')
+        if record['plan']==plan and record.get('inputs_digest')==sha(providers):
+            previous=root/'baselines'/old['pin']/'checkout'
+            data=local_git(previous,'show',record['fact']['commit']+':'+plan['path'])
+            need(rawsha(data)==record['digests'][plan['path']],'retained candidate drift')
+            flow['retained']=dict(source=data.decode(),digest=rawsha(data),job=old['job'])
     single.record(path,flow,'planned','prepare_checks','Scope bound to current project generation.')
     return flow
 
@@ -159,13 +187,12 @@ def guarded_exam(root, repo, projection, plans, extra):
             k=f'{name}_{i}'
             ids.append(k)
             code.append(f"value=fn(*{c['args']!r})\nexpected={expected!r}\nchecks.append(dict(id={k!r},passed=type(value) is type(expected) and value==expected))")
-        k=name+'_regression'
-        ids.append(k)
-        code.append(f'''tests=runpy.run_path({plan['test']!r})
-for name in sorted(tests):
-    if name.startswith("test_") and callable(tests[name]):
-        tests[name]()
-checks.append(dict(id={k!r},passed=callable(tests.get({plan["test_name"]!r}))))''')
+        # Repeat the exact frozen checks (including docs, fixtures and related tests)
+        # against this projection. Keep lane check IDs unique.
+        script=contract.oracle(plan,True).decode().rsplit('print(json.dumps',1)[0]
+        code.extend(['previous=checks',script,
+                     f"checks=previous+[dict(id={name!r}+'_'+v['id'],passed=v['passed']) for v in checks]"])
+        ids.extend(name+'_'+key for key in obligations.check_ids(plan))
     code.append('print(json.dumps(dict(checks=checks)))')
     data='\n'.join(code).encode()
     need(len(data)<=96000 and 0<len(ids)<=120 and sum(map(len,projection.values()))<=1_000_000,
@@ -190,8 +217,9 @@ def perform(root,project,lane,repo,flow,authorized):
     outputs,proof=single.drive(path,flow,originals,authorized)
     patch=delivery.export_patch(path/'task',authorized)
     need(proof['oracle_sha256']==flow['oracle_hash'] and proof['tree']==patch['tree'] and set(outputs)==set(patch['changed_paths']),'candidate evidence mismatch')
+    coverage=obligations.verify(plan,originals,outputs,proof,patch)
     name=lane['id']
-    exam=approved(project['actors']['examiner'],'examine',dict(job=lane['job'],brief=lane['brief'],
+    exam=approved(project['actors']['examiner'],'examine',dict(job=lane['job'],brief=flow['brief'],
                   plan=plan,commit=patch['commit'],tree=patch['tree'],source=outputs[plan['path']].decode()))
     projection=outputs | {k:v.encode() for k,v in flow.get('providers',{}).items()}
     independently=guarded_exam(path,repo,projection,{name:plan},{name:exam.get('cases')})
@@ -200,10 +228,11 @@ def perform(root,project,lane,repo,flow,authorized):
                 job_id=lane['job'],acceptance=dict(decision='pass',candidate_commit=patch['commit'],
                 candidate_tree=patch['tree'],evidence_id=sha([exam,independently]),summary=exam['reason'],
                 checks=independently['checks']))
-    record=dict(inputs=lane['inputs'],fact=result,proof=independently,exam=exam,plan=plan,approval=flow['approval'],
-                added=originals[plan['test']] is None,task=sha(task.load(path/'task')))
+    record=dict(coverage=coverage,digests={p:rawsha(data) for p,data in outputs.items()},
+                inputs_digest=sha(flow['providers']),reads=sorted(flow['providers']),inputs=lane['inputs'],fact=result,proof=independently,exam=exam,plan=plan,approval=flow['approval'],
+                added=plan['scope']['write_test'] and originals[plan['test']] is None,task=sha(task.load(path/'task')))
     atomic(path/'accepted.json',record)
-    return dict(phase='accepted',seal=sha(record),tree=patch['tree'],paths=patch['changed_paths'])
+    return dict(phase='accepted',reused=bool(flow.get('retained') and flow['attempts']==1),seal=sha(record),tree=patch['tree'],paths=patch['changed_paths'])
 
 
 def checked(root,p,lane,repo):
@@ -215,13 +244,34 @@ def checked(root,p,lane,repo):
     need(record['inputs']==lane['inputs']=={d:p['lanes'][d]['job'] for d in scheduling.closure(p['lanes'],lane['id'])},'stale dependency generation')
     need(fact['tree']==lane['tree'] and fact['paths']==lane['paths'],'candidate changed since admission')
     need(lane['mode']!='full' or record['approval'],'missing plan approval')
+    brief,intent=project_contract.effective(p,lane)
+    need(record['plan']['scope']['intent']==intent and sorted(fact['paths'])==record['plan']['scope']['paths'],
+         'accepted lane no longer covers its request')
     return record
 
 
 def combine(p,repo,records):
     upstream={n:scheduling.closure(p['lanes'],n) for n in records if p['lanes'][n]['deps']}
+    serial={}
+    for n,parents in upstream.items():
+        plan=records[n]['plan']
+        same=[records[d]['plan'] for d in parents if plan['path']==records[d]['plan']['path']]
+        if not same:
+            continue
+        need(all(plan['function']!=other['function'] for other in same),'overlapping function edits')
+        fact=records[n]['fact']
+        def envelope(pin):
+            tree=ast.parse(contents(repo,pin,[plan['path']])[plan['path']])
+            nodes=[f for f in tree.body if isinstance(f,ast.FunctionDef) and f.name==plan['function']]
+            need(len(nodes)==1,'shared target must be an unambiguous function')
+            nodes[0].body=[]
+            return ast.dump(tree)
+        need(envelope(fact['base_commit'])==envelope(fact['commit']),'shared edit changed unrelated definitions')
+        serial[n]=[plan['path'],plan['test']]
     return composition.compose(repo,base_commit=p['pin'],base_tree=p['tree'],expected_lane_ids=sorted(records),
             lanes=[r['fact'] for r in records.values()],upstream=upstream,
+            serial=serial,
+            reviewed_docs={n:list(r['plan']['documents']) for n,r in records.items()},
             reviewed_tests={n:r['plan']['test'] for n,r in records.items() if r['added']})
 
 
@@ -252,14 +302,79 @@ def advance(root,p,repo,authorized,jobs,cache):
         lane.update(input_tree=view['tree'],context_bytes=sum(len(v.encode()) for v in view.get('providers',{}).values()))
         with host_adapter.channel(path/'exchange',lane['job']):
             flow=plan_lane(root,view,lane,source,cache)
-        need(flow['providers']==view.get('providers',{}),'stale provider projection')
+        plan=flow['plan']
+        lane.update(source_path=plan['path'],function=plan['function'],test_path=plan['test'])
+        view.get('providers',{}).pop(plan['path'],None)
+        need(flow['providers']==(view.get('providers',{}) | impact.context(source,view['pin'],flow['plan'])),
+             'stale provider projection')
+        lane['read_paths']=sorted(flow['providers'])
+        lane['context_bytes']=sum(len(x.encode()) for x in flow['providers'].values())
 
         def worker():
             with host_adapter.channel(path/'exchange',lane['job']):
                 return perform(root,view,lane,source,flow,authorized)
-        return [flow['plan'][k] for k in ('path','test')],path,worker
+        return flow['plan']['scope']['paths'],path,worker
 
-    scheduling.schedule(lanes,jobs,prepare,lambda:save(root,p))
+    attempted=set()
+    while True:
+        scheduling.schedule(lanes,jobs,prepare,lambda:save(root,p),attempted)
+        if not reorder(p):
+            break
+        save(root,p)
+        review_updates(root,p)
+
+
+def reorder(p):
+    # Retire stale plans through the normal versioned change path, never edit their evidence.
+    lanes=p['lanes']
+    for n,lane in sorted(lanes.items()):
+        if lane['phase'] not in ('conflict','accepted'):
+            continue
+        parents=set(scheduling.closure(lanes,n))
+        blockers=set(lane.get('conflicts',()))
+        if blockers and not all(scheduling.compatible(lane,lanes[d]) for d in blockers):
+            continue
+        reads=set(lane.get('read_paths',()))
+        blockers.update(d for d,row in lanes.items() if d!=n and reads.intersection(row.get('reserved',())))
+        blockers-=parents
+        if not blockers or any(lanes[d]['phase']!='accepted' or n in scheduling.closure(lanes,d)
+                               for d in blockers):
+            continue
+        if any(row['phase'] in ('paused','cancelled','in_flight') and n in scheduling.closure(lanes,d)
+               for d,row in lanes.items()):
+            continue
+        revise(p,argparse.Namespace(op='change',id=n,generation=lane['generation'],brief=lane['brief'],
+                                    mode=lane['mode'],depends_on=sorted(set(lane['deps'])|blockers)))
+        p['history'][-1]['automatic_dependencies']=sorted(blockers)
+        return True
+    return False
+
+
+def verify_projection(repo,records,projection):
+    from .test_adapter import catalog
+    runtime={}
+    for n,r in records.items():
+        plan=runtime[n]=copy.deepcopy(r['plan'])
+        if sha({path:projection[path].decode() for path in r['reads']})!=r['inputs_digest']:
+            raise Blocked('conflict','Final projection changed a reviewed input of '+n)
+        for path,digest in r['digests'].items():
+            if rawsha(projection[path])==digest:
+                continue
+            original=contents(repo,r['fact']['commit'],[path])[path]
+            need(rawsha(original)==digest,'original acceptance drift')
+            if path==plan['path']:
+                def function(data):
+                    nodes=[f for f in ast.parse(data).body if isinstance(f,ast.FunctionDef)
+                           and f.name==plan['function']]
+                    need(len(nodes)==1,'ambiguous shared function')
+                    return ast.dump(nodes[0])
+                need(function(original)==function(projection[path]),'accepted function overwritten')
+            else:
+                need(path==plan['test'] and projection[path].startswith(original),'accepted artifact overwritten')
+                selection=catalog(path,projection[path].decode())
+                selection['functions'].remove(plan['test_name'])
+                plan['impact']['suites'][path]=selection
+    return runtime
 
 
 def finalize(root,p,repo):
@@ -267,9 +382,14 @@ def finalize(root,p,repo):
     need(lanes and all(l['phase']=='accepted' for l in lanes.values()),'pending or failed project requirements')
     records={n:checked(root,p,l,repo) for n,l in lanes.items()}
     plans={n:r['plan'] for n,r in records.items()}
+    requirements=project_contract.coverage(p,records)
     c=combine(p,repo,records)
-    modules=[dict(id=n,owner='project-host',paths=l['paths']) for n,l in lanes.items()]
-    links=[dict(provider=d,consumer=n,contract=lanes[d]['job']) for n,l in lanes.items() for d in l['deps']]
+    groups={}
+    owners={n:groups.setdefault(plans[n]['path'],n) for n in sorted(plans)}
+    modules=[dict(id=g,owner='project-host',paths=sorted({path for n,l in lanes.items()
+             if owners[n]==g for path in l['paths']})) for g in groups.values()]
+    links=[dict(provider=a,consumer=b,contract=sha([a,b,c['composition_id']])) for a,b in sorted({
+           (owners[d],owners[n]) for n,l in lanes.items() for d in l['deps'] if owners[d]!=owners[n]})]
     artifacts=composition.build_final_artifacts(repo,c,modules=modules,links=links)
     card=dict(plans=plans,candidate_commit=c['candidate_commit'],candidate_tree=c['candidate_tree'],
               composition_id=c['composition_id'],artifact_id=artifacts['artifact_id'])
@@ -277,20 +397,23 @@ def finalize(root,p,repo):
     folder.mkdir(parents=True,exist_ok=True)
     seal_path=folder/'receipt.json'
     if p.get('final'):
+        project_contract.validate_delivery(root,p)
         need(p['final']['seal']==sha(read_json(seal_path)) and p['final']['composition_id']==c['composition_id'],
              'previous integration changed')
         target=folder/'project.patch'
         need(not target.is_symlink() and str(target)==p['final']['patch'] and
              rawsha(target.read_bytes())==read_json(seal_path)['patch']==p['final']['sha256'],'project patch changed')
         return
-    projection=contents(repo,c['candidate_commit'],c['changed_paths'])
+    reads={path for r in records.values() for path in r['reads']}
+    projection=contents(repo,c['candidate_commit'],sorted(reads|set(c['changed_paths'])))
+    runtime=verify_projection(repo,records,projection)
     p['integration_pending']=dict(folder=c['composition_id'],binding=sha(card))
     save(root,p)
     with host_adapter.channel(folder/'exchange',sha(card)):
-        exam=approved(p['actors']['integrator'],'integrate',card)
+        exam=approved(p['actors']['integrator'],'integrate',card | dict(requirements=requirements,requests=p.get('requests',{})))
     p.pop('integration_pending',None)
     save(root,p)
-    evidence=guarded_exam(folder,repo,projection,plans,exam.get('cases',{}))
+    evidence=guarded_exam(folder,repo,projection,runtime,exam.get('cases',{}))
     verdict=dict(schema='cpc.project-integration-verdict.v1',decision='pass',examiner='integration-host',
                  evidence_id=sha([exam,evidence]),checks=evidence['checks'],
                  **{k:v for k,v in card.items() if k!='plans'})
@@ -306,10 +429,10 @@ def finalize(root,p,repo):
         with target.open('xb') as f:
             f.write(patch)
     need(not target.is_symlink() and target.read_bytes()==patch,'unexpected existing project patch')
-    sealed=dict(composition=c,artifacts=artifacts,verdict=verdict,proof=evidence,receipt=receipt,patch=rawsha(patch))
+    sealed=dict(requirements=requirements,composition=c,artifacts=artifacts,verdict=verdict,proof=evidence,receipt=receipt,patch=rawsha(patch))
     atomic(seal_path,sealed)
     need(head(Path(p['repo']))==p['pin'],'checkout moved during integration')
-    p['final']=dict(receipt,composition_id=c['composition_id'],seal=sha(sealed),
+    p['final']=dict(receipt,requirements=requirements,composition_id=c['composition_id'],seal=sha(sealed),
                     patch=str(target),sha256=rawsha(patch),applied=False)
     save(root,p)
 
@@ -323,9 +446,10 @@ def split(root,p,args):
         need(parents[name]['brief']==args.brief,'different parent request')
         return
     need(all(p['actors'].values()),'decomposition requires full host roles')
-    binding=sha([p['project_id'],name,args.brief,p['pin']])
+    intent=obligations.parse(args.brief,project=True)
+    binding=sha([p['project_id'],name,args.brief,p['pin'],intent])
     with host_adapter.channel(root/'plans'/binding,binding):
-        result=host_adapter.invoke(p['actors']['host'],'decompose',dict(id=name,brief=args.brief,pin=p['pin']))
+        result=host_adapter.invoke(p['actors']['host'],'decompose',dict(id=name,brief=args.brief,pin=p['pin'],intent=intent))
         parts=result['parts']
         need(type(parts) is list and 1<=len(parts)<=16,'invalid task count')
         names=[part['id'] for part in parts]
@@ -339,10 +463,11 @@ def split(root,p,args):
         need(type(deps) is list and set(deps)<=set(names),'foreign dependency')
         graph[n]=item
     check_graph(graph)
+    allocation=project_contract.allocation(name,args.brief,parts)
     full=[dict(id=name+'_'+n,brief=graph[n]['brief'],deps=[name+'_'+d for d in graph[n]['deps']])
           for n in sorted(names)]
     with host_adapter.channel(root/'plans'/binding,binding):
-        approval=approved(p['actors']['reviewer'],'review_graph',dict(brief=args.brief,parts=full,pin=p['pin']))
+        approval=approved(p['actors']['reviewer'],'review_graph',dict(brief=args.brief,parts=full,pin=p['pin'],allocation=allocation))
     pending=set(names)
     while pending:
         for n in sorted(pending):
@@ -354,7 +479,7 @@ def split(root,p,args):
             revise(p,argparse.Namespace(op='add',id=ident,brief=item['brief'],mode='full',
                    depends_on=[name+'_'+d for d in item['deps']]))
             pending.remove(n)
-    parents[name]=dict(brief=args.brief,parts=parts,approval=approval,binding=binding,
+    parents[name]=dict(brief=args.brief,allocation=allocation,parts=parts,approval=approval,binding=binding,
                        jobs={name+'_'+n:p['lanes'][name+'_'+n]['job'] for n in names})
 
 
@@ -368,7 +493,7 @@ def review_updates(root,p):
         binding=sha([request['binding'],jobs])
         with host_adapter.channel(root/'plans'/binding,binding):
             request['approval']=approved(p['actors']['reviewer'],'review_graph',
-                                        dict(brief=request['brief'],parts=parts,jobs=jobs,pin=p['pin']))
+                                        dict(brief=request['brief'],parts=parts,jobs=jobs,pin=p['pin'],allocation=request['allocation']))
         request['jobs']=jobs
         save(root,p)
 
@@ -378,6 +503,7 @@ def refresh(root,p):
     pin=head(repo)
     if pin==p['pin']:
         return
+    base=p['pin']
     retired=[]
     for lane in p['lanes'].values():
         need(lane['phase'] not in ('in_flight','paused','cancelled','uncertain_attempt')
@@ -390,6 +516,8 @@ def refresh(root,p):
         lane={k:old[k] for k in ('id','mode','brief','deps')}
         lane.update(generation=old['generation']+1,phase='queued')
         lane['job']=key(p,lane)
+        if old['phase']=='accepted' and not old['deps']:
+            lane['reuse']=dict(id=old['id'],generation=old['generation'],job=old['job'],seal=old['seal'],pin=base)
         p['lanes'][lane['id']]=lane
 
 
@@ -411,6 +539,14 @@ def run(args):
         for n,l in p['lanes'].items():
             need(ID.fullmatch(n) and n==l['id'] and key(p,l)==l['job'],'invalid project binding')
         if args.op=='status':
+            if p.get('final'):
+                try:
+                    project_contract.validate_delivery(root,p)
+                    need(head(Path(p['repo']))==p['pin'],'baseline drift')
+                    for lane in p['lanes'].values():
+                        checked(root,p,lane,None)
+                except (OSError,KeyError,TypeError,ValueError) as exc:
+                    return p | dict(final=None,phase='delivery_drift',reason=str(exc))
             return p
         if args.op=='probe':
             return {k:host_adapter.invoke(v,'capabilities',{}) if v else None for k,v in p['actors'].items()}
@@ -451,18 +587,19 @@ def run(args):
                 lane['previous']=lane['phase']
                 lane['phase']='paused' if args.op=='pause' else 'cancelled'
         else:
-            target=Path(p['repo'])
-            need(head(target)==p['pin'],'baseline drift, replan against the new checkout')
-            if args.brief:
-                split(root,p,args)
-                save(root,p)
-            review_updates(root,p)
-            checkout=root/'baselines'/p['pin']
-            checkout.mkdir(parents=True,exist_ok=True)
-            repo=single.mirror(target,p['pin'],checkout)
-            advance(root,p,repo,True,args.jobs,not args.no_cache)
-            if p['lanes'] and all(l['phase']=='accepted' for l in p['lanes'].values()):
-                finalize(root,p,repo)
+            with project_metrics.measure(root,p,args):
+                target=Path(p['repo'])
+                need(head(target)==p['pin'],'baseline drift, replan against the new checkout')
+                if args.brief:
+                    split(root,p,args)
+                    save(root,p)
+                review_updates(root,p)
+                checkout=root/'baselines'/p['pin']
+                checkout.mkdir(parents=True,exist_ok=True)
+                repo=single.mirror(target,p['pin'],checkout)
+                advance(root,p,repo,True,args.jobs,not args.no_cache)
+                if p['lanes'] and all(l['phase']=='accepted' for l in p['lanes'].values()):
+                    finalize(root,p,repo)
         save(root,p)
         return p
 

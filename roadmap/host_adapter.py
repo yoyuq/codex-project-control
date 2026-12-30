@@ -79,12 +79,18 @@ def _call(identity, action, fields, binding=None):
     if binding is not None:
         payload['binding']=binding
     payload['action_id'] = sha(payload)
+    from .project_metrics import event
+    event('host',action=action,input_bytes=len(wire(payload)))
     result = subprocess.run([sys.executable, '-I', '-B', str(script)], cwd=script.parent,
                             input=wire(payload), capture_output=True, timeout=120)
     need(result.returncode == 0 and len(result.stdout) <= 500000, 'trusted host failed or output exceeded limit')
     response = json.loads(result.stdout.decode('utf8'), object_pairs_hook=strict_pairs)
     need(isinstance(response, dict) and response.get('action_id') == payload['action_id'],
          'stale host response')
+    usage=(response.get('response') or response) if action=='observe' else response
+    if isinstance(usage,dict) and isinstance(usage.get('usage'),dict):
+        event('usage',values={k:v for k,v in usage['usage'].items()
+              if k in ('input_tokens','output_tokens','cost_usd') and type(v) in (int,float) and v>=0})
     return response
 
 
