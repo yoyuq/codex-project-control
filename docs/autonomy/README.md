@@ -1,6 +1,8 @@
 # CPC 自主交付整改交接
 
-**本轮整改基于 `workflow/autonomy-m1-checkpoint` 的 `48cecf1`。** 最终验收见 [跨平台验证与三轮业务演练](VALIDATION.md)。变更见 [内容适配与验收记录](CONTENT.md)，此前的三阶段能力和测试见 [M1–M3 复验报告](REVALIDATION.md)。以下保留检查点时的分析、原始问题与验收要求，便于追溯。
+最新 Windows 隔离故障复盘、三轮压力测试和全仓结果见 [Windows 隔离验证器](WINDOWS-GUARD.md)。下文为 `9ba58af` 及以前的记录。
+
+**此前整改基于 `workflow/autonomy-m1-checkpoint` 的 `48cecf1`。** 此前验收见 [跨平台验证与三轮业务演练](VALIDATION.md)。变更见 [内容适配与验收记录](CONTENT.md)，此前的三阶段能力和测试见 [M1–M3 复验报告](REVALIDATION.md)。以下保留检查点时的分析、原始问题与验收要求，便于追溯。
 
 目标是在需求清楚、证据和授权齐备时，用户只需描述一次结果。总控负责定位、规划、执行、复核、验证和按约定交付。业务选择、授权或必要外部依赖确实缺失时才打断用户，其他独立工作继续。
 

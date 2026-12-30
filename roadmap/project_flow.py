@@ -198,6 +198,7 @@ def guarded_exam(root, repo, projection, plans, extra):
     need(len(data)<=96000 and 0<len(ids)<=120 and sum(map(len,projection.values()))<=1_000_000,
          'independent projection exceeds verification budget')
     proof=oracle_runner('oracle.python',repo,root,projection,data,ids)
+    single.check_guard(proof,'independent exam')
     if not proof['passed']:
         raise Blocked('independent_exam_failed',proof['reason'])
     return dict(checks=proof['checks'],guard=proof['guard'],script=rawsha(data),projection=sha(

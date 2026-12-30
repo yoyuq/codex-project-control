@@ -103,14 +103,21 @@ def read_original(repo, pin, plan):
             else None for p in paths}
 
 
+def check_guard(proof,operation):
+    if proof.get('reason')=='guard_unavailable':
+        diagnostic=proof.get('diagnostic',{})
+        fields=('stage','reason','exit','winerror','errno','hresult','elapsed_ms','total_ms','limit_ms')
+        detail=' '.join(f'{k}={diagnostic[k]}' for k in fields if k in diagnostic)
+        raise Blocked('blocked_capability',f'Protected execution unavailable during {operation}. {detail}'.strip())
+
+
 def run_check(root, flow, repo, projection, *, baseline=False):
     plan = flow['plan']
     code = contract.oracle(plan,not baseline)
     ids = [c['id'] for c in plan['cases']] if baseline else obligations.check_ids(plan)
     need(rawsha(code)==flow['baseline_hash' if baseline else 'oracle_hash'], 'frozen check changed')
     proof = oracle_runner('oracle.python',repo,root,projection,code,ids)
-    if proof.get('reason')=='guard_unavailable':
-        raise Blocked('blocked_capability','Protected Python execution unavailable.')
+    check_guard(proof,'baseline' if baseline else 'candidate')
     if proof.get('exit') != 0 or [item['id'] for item in proof['checks']] != ids:
         raise Blocked('invalid_check','Check execution did not produce the required observations.')
     return dict(passed=proof['passed'],checks=proof['checks'],guard=proof['guard'],sha256=rawsha(code),
@@ -211,6 +218,7 @@ def drive(root,flow,original,authorized):
                 record(root,flow,'verifying','run_checks','Running frozen checks and regression tests.')
                 task.verify(inner,state,SimpleNamespace(accept_local_supervisor=authorized))
                 if state['phase']=='blocked_capability':
+                    check_guard(state.get('verification') or {},'candidate')
                     raise Blocked('blocked_capability','Protected execution must be restored.')
             elif phase=='verifying':
                 raise Blocked('uncertain_attempt','Reconcile the exact verification attempt with task recover before retrying.')

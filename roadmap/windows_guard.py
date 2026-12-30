@@ -5,6 +5,7 @@ fresh profile is capability-free; only this verifier's private scratch receives
 an ACL. A verified child token, Job containment and actual isolated probe are
 required before an oracle is launched. Missing support is fail-closed.
 """
+from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 import os
@@ -103,6 +104,9 @@ def api():
     bind(k,'InitializeProcThreadAttributeList',[P,D,D,c.POINTER(SIZE)])
     bind(k,'UpdateProcThreadAttribute',[P,D,SIZE,P,SIZE,P,P])
     bind(k,'DeleteProcThreadAttributeList',[P],None)
+    bind(k,'CreateMutexW',[P,B,S],H)
+    bind(k,'ReleaseMutex',[H])
+    bind(k,'WaitForMultipleObjects',[D,c.POINTER(H),B,D],D)
     bind(k,'CreateJobObjectW',[P,S],H)
     bind(k,'SetInformationJobObject',[H,c.c_int,P,D]);bind(k,'AssignProcessToJobObject',[H,H]);bind(k,'QueryInformationJobObject',[H,c.c_int,P,D,c.POINTER(D)])
     bind(k,'TerminateJobObject',[H,w.UINT]);bind(k,'TerminateProcess',[H,w.UINT])
@@ -117,6 +121,52 @@ def api():
     bind(u,'CreateAppContainerProfile',[S,S,S,P,D,c.POINTER(P)],c.c_long)
     bind(u,'DeleteAppContainerProfile',[S],c.c_long)
     return k,a,u
+
+# A private interpreter copy, profile and Job are still created for every call.
+# This admission limit spans independent CLI processes in the same Windows session.
+# It is load management only, never evidence that a runtime is isolated.
+SLOTS=2
+QUEUE_MS=240_000
+STARTUP_SECONDS=25
+PROBE_SECONDS=10
+ORACLE_SECONDS=35
+READY=b'CPC_IMPORTS_READY\n'
+
+
+class GuardFailure(OSError):
+    def __init__(self,stage,reason,**facts):
+        self.diagnostic=dict(stage=stage,reason=reason,**facts)
+        super().__init__(' '.join(f'{k}={v}' for k,v in self.diagnostic.items()))
+
+
+@contextmanager
+def admission(k):
+    handles=[]
+    acquired=None
+    try:
+        for i in range(SLOTS):
+            handle=k.CreateMutexW(None,False,'Local\\CPC.NativeVerifier.v1.'+str(i))
+            if not handle:
+                raise GuardFailure('admission','create_mutex',winerror=c.get_last_error())
+            handles.append(handle)
+        result=k.WaitForMultipleObjects(len(handles),(w.HANDLE*len(handles))(*handles),False,QUEUE_MS)
+        if result==258:
+            raise GuardFailure('admission','queue_timeout',limit_ms=QUEUE_MS)
+        # A dead owner leaves no shared interpreter or profile to reuse.
+        if 128<=result<128+len(handles):
+            result-=128
+        if not 0<=result<len(handles):
+            raise GuardFailure('admission','wait_failed',winerror=c.get_last_error())
+        acquired=handles[result]
+        yield
+    finally:
+        try:
+            if acquired and not k.ReleaseMutex(acquired):
+                raise GuardFailure('admission','release_mutex',winerror=c.get_last_error())
+        finally:
+            for h in handles:
+                k.CloseHandle(h)
+
 
 def token_guard(k,a,process,sid):
     token=w.HANDLE()
@@ -138,6 +188,7 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
     import msvcrt
     out_r,out_w=os.pipe();err_r,err_w=os.pipe();in_fd=os.open(os.devnull,os.O_RDONLY|os.O_BINARY)
     inherited=[in_fd,out_w,err_w];readers=[out_r,err_r];opened=set(inherited+readers)
+    ready=threading.Event()
     proc=ProcessInfo();job=None;attrs=None;initialized=False;threads=[];overflow=threading.Event();streams=[bytearray(),bytearray()]
     def close_fd(fd):
         if fd in opened:
@@ -150,6 +201,9 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
                 if len(buffer)+len(data)>CAP:
                     overflow.set();break
                 buffer.extend(data)
+                if probe_only and buffer is streams[1] and not ready.is_set():
+                    if buffer.replace(b'\r\n',b'\n').startswith(READY):
+                        ready.set()
         finally:close_fd(fd)
     try:
         for fd in inherited:os.set_inheritable(fd,True)
@@ -184,10 +238,21 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
         for fd,buf in zip(readers,streams):
             thread=threading.Thread(target=collect,args=(fd,buf),daemon=True);thread.start();threads.append(thread)
         require(k.ResumeThread(proc.thread)!=0xFFFFFFFF,'isolated child resume refused')
-        end=time.monotonic()+timeout;why=None
+        # Only the supervisor's fixed probe can signal readiness. Never extend
+        # the oracle deadline based on output from a candidate or its tests.
+        starting=probe_only
+        began=time.monotonic()
+        end=began+(STARTUP_SECONDS if starting else timeout)
+        why=None
         while True:
             if overflow.is_set():why='output_limit';break
-            if time.monotonic()>=end:why='timeout';break
+            now=time.monotonic()
+            if now>=end:
+                why='startup_timeout' if starting else 'timeout'
+                break
+            if starting and ready.is_set():
+                starting=False
+                end=min(now+timeout,began+STARTUP_SECONDS+timeout)
             result=k.WaitForSingleObject(proc.process,10)
             if result==0:break
             require(result==258,'isolated process wait failed')
@@ -247,9 +312,12 @@ def runtime_copy(target):
     return target/'python.exe'
 
 PROBE=r"""
-import os,socket,subprocess,sys,json,hashlib
+import sys
+print('CPC_IMPORTS_START',file=sys.stdout,flush=True)
+import os,socket,subprocess,json,hashlib
 from pathlib import Path
 from errno import EACCES,EPERM
+print('CPC_IMPORTS_READY',file=sys.stderr,flush=True)
 work=Path(os.environ['CPC_WORK'])
 assert Path(os.environ['LOCALAPPDATA']).name.lower()=='ac'
 assert (work/'probe.txt').read_bytes()==b'expected'
@@ -268,6 +336,7 @@ for rel,digest in json.loads(os.environ['CPC_FILES']).items():
     def try_write():
         fd=os.open(p,os.O_WRONLY|os.O_BINARY);os.close(fd)
     denied(try_write)
+print('CPC_FILES_VERIFIED',file=sys.stderr,flush=True)
 for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET6,'::1','CPC_PORT6')]:
     if port not in os.environ:continue
     with socket.socket(family,socket.SOCK_STREAM) as s:
@@ -277,6 +346,7 @@ for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET
         except OSError as e:
             assert e.errno in (EACCES,EPERM) or getattr(e,'winerror',None) in (5,10013),repr(e)
         else:raise AssertionError('guard permitted loopback')
+print('CPC_NETWORK_CHECKED',file=sys.stderr,flush=True)
 # A Job active-process limit on Windows may refuse CreateProcess with quota 1816.
 try: subprocess.run([sys.executable,'-I','-c',"from pathlib import Path;import os;Path(os.environ['CPC_CHILD_MARKER']).write_bytes(b'child ran')"],timeout=2,check=True)
 except OSError as e: assert e.errno in (EACCES,EPERM) or getattr(e,'winerror',None) in (5,1816),repr(e)
@@ -284,7 +354,43 @@ else: raise AssertionError('guard permitted child process')
 print('CPC_WINDOWS_GUARD_VERIFIED')
 """
 
+def check_probe(rc,out,err,why,elapsed):
+    # Only fixed supervisor milestones enter diagnostics, never raw output.
+    progress=err.replace(b'\r\n',b'\n')
+    output=out.replace(b'\r\n',b'\n')
+    phase='imports' if output.startswith(b'CPC_IMPORTS_START\n') else 'launch'
+    markers=b''
+    for marker,next_phase in [(READY,'filesystem'),(b'CPC_FILES_VERIFIED\n','network'),
+                              (b'CPC_NETWORK_CHECKED\n','child')]:
+        markers+=marker
+        if progress.startswith(markers):
+            phase=next_phase
+    if rc or why or progress!=markers or output!=b'CPC_IMPORTS_START\nCPC_WINDOWS_GUARD_VERIFIED\n':
+        raise GuardFailure('probe.'+phase,why or ('nonzero_exit' if rc else 'invalid_evidence'),
+                           exit=rc,elapsed_ms=round(elapsed*1000))
+
+
 def guarded_oracle(key,state,projection,oracle,repo=None):
+    started=time.monotonic()
+    trace={'stage':'api'}
+    try:
+        k,a,u=api()
+        with admission(k):
+            return _isolated(k,a,u,trace,key,state,projection,oracle,repo)
+    except GuardFailure:
+        raise
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        facts=dict(total_ms=round((time.monotonic()-started)*1000))
+        for item in ('winerror','errno'):
+            if isinstance(getattr(exc,item,None),int):
+                facts[item]=getattr(exc,item)
+        # require() creates a fixed local message. OS exceptions can contain
+        # paths and user data, so only expose their type and numeric codes.
+        reason=str(exc) if type(exc) is OSError and len(exc.args)==1 else type(exc).__name__
+        raise GuardFailure(trace['stage'],reason,**facts) from exc
+
+
+def _isolated(k,a,u,trace,key,state,projection,oracle,repo):
     """Return raw verifier result only after a real token/projection/network probe.
 
     Windows AppContainer is capability-free but can see some OS resources and
@@ -295,11 +401,14 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
     from .organize import safe
     require(key in ('oracle.python','oracle.javascript'),'unknown native oracle capability')
     require(no_aliases(projection) and all(safe(p) and portable_name(p) for p in projection),'projection aliases')
-    k,a,u=api();name='CPCNative'+uuid.uuid4().hex;sid=PTR();created=False
-    require(u.CreateAppContainerProfile(name,name,'Temporary CPC isolated verifier',None,0,c.byref(sid))==0,
-            'temporary capability-free AppContainer profile creation refused')
+    trace['stage']='profile.create'
+    name='CPCNative'+uuid.uuid4().hex;sid=PTR();created=False
+    hr=u.CreateAppContainerProfile(name,name,'Temporary CPC isolated verifier',None,0,c.byref(sid))
+    if hr:
+        raise GuardFailure(trace['stage'],'profile_refused',hresult=hr)
     created=True
     try:
+        trace['stage']='projection.create'
         with tempfile.TemporaryDirectory(prefix='cpc-native-',dir=state) as tmp:
             outer=Path(tmp);root=outer/'projected';root.mkdir()
             # Set inheritable access on the empty root. Only scratch receives Modify.
@@ -308,12 +417,14 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
             work=root/'work';work.mkdir()
             outside=outer/'outside-canary.txt';outside.write_bytes(b'private fixture')
             probe_dir=root/'probe';probe_dir.mkdir();(probe_dir/'probe.txt').write_bytes(b'expected')
+            trace['stage']='runtime.copy'
             runner=runtime_copy(root/'runtime')
             executable=runner
             if key=='oracle.javascript':
                 from .task_capabilities import exe
                 original=Path(exe('node',repo,state));reject_reparse(original)
                 executable=root/'runtime'/'node.exe';shutil.copyfile(original,executable)
+            trace['stage']='projection.write'
             temp=root/'temp';temp.mkdir()
             grant_private(k,a,temp,sid,scratch=True)
             for path,data in projection.items():
@@ -321,6 +432,7 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
             check=root/('oracle.py' if key=='oracle.python' else 'oracle.cjs');check.write_bytes(oracle);probe=root/'probe.py';probe.write_text(PROBE,encoding='utf8')
             env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(probe_dir),'CPC_OUTSIDE':str(outside),'CPC_CHILD_MARKER':str(temp/'child-ran.txt'),'CPC_REAL_WORK':str(work),
                  'CPC_FILES':json.dumps({p:hashlib.sha256(data).hexdigest() for p,data in projection.items()})}
+            trace['stage']='network.control'
             listeners=[]
             try:
                 for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET6,'::1','CPC_PORT6')]:
@@ -331,9 +443,11 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
                     # Positive control: same listener reachable outside AppContainer.
                     with socket.create_connection((host,int(env[port])),timeout=1):
                         connection,_=listener.accept();connection.close()
-                rc,out,err,why=run(k,a,sid,[str(runner),'-I','-B','-S',str(probe)],probe_dir,env,10,probe_only=True)
-                require(rc==0 and not why and out.replace(b'\r\n',b'\n')==b'CPC_WINDOWS_GUARD_VERIFIED\n',
-                        'native AppContainer actual probe failed (rc=%s): %s'%(rc,err[-300:].decode('utf8','replace')))
+                trace['stage']='probe.run'
+                started=time.monotonic()
+                rc,out,err,why=run(k,a,sid,[str(runner),'-I','-B','-S',str(probe)],probe_dir,env,PROBE_SECONDS,probe_only=True)
+                check_probe(rc,out,err,why,time.monotonic()-started)
+                trace['stage']='probe.controls'
                 for listener in listeners:
                     try:
                         connection,_=listener.accept();connection.close();raise OSError('isolated probe connected to supervisor listener')
@@ -348,11 +462,16 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
                     argv=[str(executable),'-I','-B','-S','-c',PYTHON_ORACLE_BOOTSTRAP,str(work),str(check)]
                 else:
                     argv=[str(executable),'--preserve-symlinks','--preserve-symlinks-main',str(check)]
-                rc,out,err,why=run(k,a,sid,argv,work,env,35)
+                trace['stage']='oracle.run'
+                rc,out,err,why=run(k,a,sid,argv,work,env,ORACLE_SECONDS)
                 require(all((work/p).read_bytes()==data for p,data in projection.items()),'native oracle changed frozen projection')
+                trace['stage']='projection.cleanup'
                 return rc,out,err,why
             finally:
                 for listener in listeners:listener.close()
     finally:
         if sid:a.FreeSid(sid)
-        if created:require(u.DeleteAppContainerProfile(name)==0,'temporary AppContainer profile cleanup could not be confirmed')
+        if created:
+            hr=u.DeleteAppContainerProfile(name)
+            if hr:
+                raise GuardFailure('profile.cleanup','delete_failed',hresult=hr)

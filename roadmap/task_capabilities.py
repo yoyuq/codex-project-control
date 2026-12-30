@@ -272,8 +272,11 @@ def oracle_runner(key,repo,state,projection,oracle,expected):
     if availability['availability']=='verification_guard_unavailable':
         return dict(capability=key,version=1,passed=False,reason='guard_unavailable',detail='Windows native protected verifier unavailable; no unguarded execution',checks=[])
     if sys.platform=='win32':
-        from .windows_guard import guarded_oracle
+        from .windows_guard import GuardFailure, guarded_oracle
         try:rc,out,err,why=guarded_oracle(key,state,projection,oracle,repo)
+        except GuardFailure as exc:
+            return dict(capability=key,version=1,passed=False,reason='guard_unavailable',
+                        diagnostic=exc.diagnostic,detail=str(exc)[:300],checks=[])
         except (OSError,ValueError,subprocess.SubprocessError) as exc:
             return dict(capability=key,version=1,passed=False,reason='guard_unavailable',detail=str(exc)[:300],checks=[])
         if why:

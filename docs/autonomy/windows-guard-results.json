@@ -1,0 +1,682 @@
+{
+  "base": "9ba58afa1073f368006dc65fad2710bb8b665802",
+  "before": {
+    "exit": 125,
+    "failed": 24,
+    "failed_stage": "probe",
+    "oracle_started_on_failures": 0,
+    "reason": "timeout",
+    "total": 52
+  },
+  "combined_unique_passed": 236,
+  "controlled_comparison": [
+    {
+      "events": [
+        {
+          "code": 125,
+          "probe": true,
+          "seconds": 10.234,
+          "why": "timeout"
+        }
+      ],
+      "mode": "cold",
+      "phase": "blocked_capability",
+      "reason": "Protected Python execution unavailable.",
+      "version": "base"
+    },
+    {
+      "checks": [
+        {
+          "id": "case_1",
+          "passed": false
+        }
+      ],
+      "events": [
+        {
+          "code": 0,
+          "probe": true,
+          "seconds": 15.468,
+          "why": null
+        },
+        {
+          "code": 0,
+          "probe": false,
+          "seconds": 1.031,
+          "why": null
+        }
+      ],
+      "mode": "cold",
+      "phase": "baseline_reproduced",
+      "version": "fix"
+    },
+    {
+      "events": [
+        {
+          "code": 125,
+          "probe": true,
+          "seconds": 12.766,
+          "why": "timeout"
+        }
+      ],
+      "mode": "stall",
+      "phase": "blocked_capability",
+      "reason": "Protected execution unavailable during baseline. stage=probe.filesystem reason=timeout exit=125 elapsed_ms=12766",
+      "version": "fix"
+    },
+    {
+      "events": [
+        {
+          "code": 0,
+          "probe": true,
+          "seconds": 6.094,
+          "why": null
+        }
+      ],
+      "mode": "bad",
+      "phase": "blocked_capability",
+      "reason": "Protected execution unavailable during baseline. stage=probe.child reason=invalid_evidence exit=0 elapsed_ms=6094",
+      "version": "fix"
+    }
+  ],
+  "linux": {
+    "bubblewrap": "0.12.0",
+    "log_sha256": "e73966ad2146f4200528a78217e5c5709182ea2af74c6e789ca6832af851ec90",
+    "passed": [
+      "test_autonomy_project.UnifiedProject.test_real_restart_keeps_existing_jobs",
+      "test_implementation_consumer.Consumer.test_independent_guard_and_full_approved_projection",
+      "test_implementation_consumer.Consumer.test_invalid_guarded_closure_quarantines",
+      "test_implementation_consumer.Consumer.test_large_consumer_uses_guarded_stdin_only_with_explicit_policy",
+      "test_implementation_consumer.Consumer.test_missing_consumer_guard_never_applies_or_retries",
+      "test_implementation_provider.GuardedProvider.test_failed_baseline_never_writes_candidate",
+      "test_implementation_provider.GuardedProvider.test_failed_validation_quarantines_without_rebound",
+      "test_implementation_provider.GuardedProvider.test_guard_and_independent_consumer_rebind",
+      "test_implementation_provider.GuardedProvider.test_large_file_needs_explicit_stdin_and_is_not_echoed",
+      "test_portable_exchange.Portable.test_portable_full_guarded_roundtrip",
+      "test_windows_portability.GitRootAndEolTest.test_symlink_alias_preserves_exact_root",
+      "test_install.InstallTest.test_do_not_follow_dangling_target_symlink",
+      "test_adaptive_task.Adaptive.test_receipt_symlink_rejected_when_host_can_create_it",
+      "test_windows_guard_lifecycle.Lifecycle.test_busy_queue_never_launches_or_leaks",
+      "test_windows_guard_lifecycle.Lifecycle.test_diagnosis_reaches_supervisor",
+      "test_windows_guard_lifecycle.Lifecycle.test_progress_is_not_a_verdict",
+      "test_windows_guard_lifecycle.Lifecycle.test_release_on_failure_and_abandoned_owner"
+    ],
+    "python": "3.12.16"
+  },
+  "manifest": {
+    "cpc.py": "81dbd77faa3578780b35e385f24137203bf4d87ba6e0044633d453ed73c38905",
+    "integrations/portable/hosts/mailbox.py": "5b7632a8ab8ee48e9542899fc5a32e56c3f7076d715aeefb586fce3a941d5005",
+    "integrations/portable/install.py": "2472f30422a61c5d49d22181a42a325715d5f9889ba31532fddba38a66ed6642",
+    "integrations/portable/tests/test_install.py": "6911982521e8b07b87ac099184e3e02045fc4bf805b7999f5c06691fcf4a07f1",
+    "pyproject.toml": "e5e5dcbb77845d63b7aaf8e51320a13357b2252e41a94cc36d97558f6ca5393b",
+    "roadmap/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "roadmap/acceptance.py": "aa2cc7560220111d2d7d1739f8d0b6365cd8c5bf730f16911ea8a07cca47feab",
+    "roadmap/autonomy_artifacts.py": "5ea953e14be768292374135042bcc27198b23abd654c1d91d3d55b0382438537",
+    "roadmap/autonomy_bounded.py": "411cda763e4c7efd30af70a7eea422b69ef1c51069a48a7ede1590f2c0266c9d",
+    "roadmap/autonomy_compose.py": "677bb6ec569b02d01437f5dcfca18026a2c2839930c902dbc5656a4f6eee070c",
+    "roadmap/autonomy_host.py": "044365275f2a1344c88c9f064be7260519e18c5414cf9c4a6aa564e3ad55de92",
+    "roadmap/autonomy_interrupt.py": "67eb82964f6ccd37790f01055e2ccce02e30908c174ad4d005125fb5694957c6",
+    "roadmap/autonomy_outbox.py": "07a9c7f7f93a76b2d4023864d49661696e485ddab54a225c36732538d13a2bd0",
+    "roadmap/autonomy_project.py": "c56faf1393aa7f9160e12fece018a684e7a1e8d5e41dba217353fb7da80d09a7",
+    "roadmap/autonomy_project_compose.py": "a18ef766828a3ceb63ce55299c4b09d4b27121cf65adf0887d661f46520ddd22",
+    "roadmap/autonomy_project_interrupt.py": "ecadab5b24214af6e7e8c9e958b17c720cfb910e6809d2ec52157a2059e2b5d4",
+    "roadmap/autonomy_reexamine.py": "6e1e7aea8fa9c54b83f42dbb08e41af686ef4b892cc880c4183e3d6cb534ad55",
+    "roadmap/autonomy_run.py": "9171b763c9d631951bcf9afd0a456276935071b5b4bbd81b2d9fa96dba0d6366",
+    "roadmap/autonomy_selective.py": "03845887565386bacfb286c9fbe85e50b78f537882436c68d7ad18db5c41feb6",
+    "roadmap/autonomy_start.py": "0c52c67aae655dcdab12405cc1ea515ef54dc9925f19ebfaf9b49c33ccac0938",
+    "roadmap/autonomy_tick.py": "3c0914ea90311beb1d6a2f561440542385b8c5e4e1a7abb7e579d91d79873283",
+    "roadmap/change_set.py": "26b428444b29449eef79dfabaee756ddc45590932c8d79b04b46645f0090f235",
+    "roadmap/contract.py": "199288bbdb798732065e2e4f46ccd2696712c9e0f3b903cb79076852b1baaff9",
+    "roadmap/control.py": "c86f0ae412020e929101343591acaf0f3b2fe642f6ca695c9749f64cc6688036",
+    "roadmap/coordinator.py": "a938a81ed36b310324eaed9b1fb760833923c6d1d301ccee229b6997a0acc3d3",
+    "roadmap/cpc_run.py": "922fad69f34793e51c9c9a6957928536c3cd6e40077bc5be19a961a422cfbaf1",
+    "roadmap/delivery.py": "9ff3384eb7ac0240ffbee3b91adf89de750cb99eaf236f269f0e500806630ded",
+    "roadmap/dot_handoff.py": "2a95377ec65338dd9ac59a3c0b4e80f30728c8d3a5d1aa4091a0791fa77ac63b",
+    "roadmap/feature_autoplan.py": "075abf19db58dc48c83b663f13694b58ffa63468aa82b78eedf1c7719f3b13d3",
+    "roadmap/feature_execute.py": "8250dbee98188684e920e3ffc1b35fa0c8cb6d3765d83924d299bff893b6071c",
+    "roadmap/feature_plan.py": "1038b24d87202eb3f24d4616b4c8b8223170440459e7e965a1bdcd2364b6f6b3",
+    "roadmap/feature_scheduler.py": "371bdebc07565a61c636c8e36b0e7dc3467d5f3e7c16619fdf9d276fa46030ab",
+    "roadmap/feature_snapshot.py": "219d0423bc48793ee0bab083356fb85c8a84ecdf83e8c555f1545a93859ab768",
+    "roadmap/feature_worker.py": "4cb9599585a7cc3047ad6feacdf5c857189ad40fcf62a98efdf2e08da0d84574",
+    "roadmap/host_adapter.py": "a9a4ecc7f2a78f50d6f5dba73b2eafb07a1116c02a972dc981e9c461cb16ef54",
+    "roadmap/impact.py": "1a18cc45e0e44bba454c168ff5f10ab2b03956ae480a36aa2331e6f04fd48e94",
+    "roadmap/implementation_consumer.py": "b47c9d01bdbdee85f7520a2137ed302da709f156b4049a3f60460e6b2c74cc7a",
+    "roadmap/implementation_handoff.py": "74a702961042aa7d8941fc29f951c1f6ad527f3163772b72a01a377204baeaff",
+    "roadmap/implementation_provider.py": "d7411a84988a99b5378ab56886adec6f394032601c468b12803a5c1f1cd1b58e",
+    "roadmap/knowledge.py": "325f6b37fd10c2bf48e2d136e25c8dd24c121f8c056f118ca755df8eb48d5e35",
+    "roadmap/knowledge_adapter.py": "16aa3b18d1fb4f941d69e397546fac98214695a0347ea5e76fed4ae7d33ba9c8",
+    "roadmap/knowledge_diagram.py": "f31b1882419378ba5a1f869ba4622584b9f8cc76f627bca3cfdf307d11314161",
+    "roadmap/knowledge_evidence.py": "5c30dfa569275d22699bafc6d0925ed3750b8533495ff4d8253fee933961447a",
+    "roadmap/linux_release.py": "a40590c571ed489ff02ac7c0ce36bac6725a0fd3527b6442bd7ae34d96f27c66",
+    "roadmap/obligations.py": "d51e59577acfdacad6d55e380a2e3dd96e47b4f78d1cb43c3302eed3e35d7700",
+    "roadmap/organization_artifacts.py": "5713df2a366eca7d22e7b60060a18a053613a427238300b87d1a229e5b703365",
+    "roadmap/organization_declarations.py": "0f4d349560b2ba93e92fa35921e4c88215579ea46bf302bd46472a282aa7e539",
+    "roadmap/organization_dynamic.py": "c3355af05d52d0289c44a64d58430741d801a9f45f148d317ef81ced5a1bb9fa",
+    "roadmap/organization_entrypoint_context.py": "a5265c46c5adf208c0083b8798d814e02f0037b410d7148958c3dc5462587e1e",
+    "roadmap/organization_entrypoint_factory.py": "42ed7eb0baef2b19ab39ea550b960079263e5044650eaa24f85eafe3def1ba8e",
+    "roadmap/organization_entrypoint_fields.py": "51392e2951bb274cb255be43a9a86756f2cef42c8ce7cc475ead8a16f0fdbee4",
+    "roadmap/organization_entrypoint_flow.py": "ba94790e6f9ab4174bbab4bcf4b98b2e885ef25ba1d7d745a7d4df9fdf4876b0",
+    "roadmap/organization_entrypoint_selector.py": "afaf9f890e668b23b0f9ae7f8421f35431a4a12204fbfdd0834afc32a585161c",
+    "roadmap/organization_entrypoint_specialization.py": "01613bf0c3c2e6477e724970f6267f6df54d81ea417ab33f41af756a270b00ba",
+    "roadmap/organization_entrypoints.py": "60adf6d7277743a345a0d6e3a694ca1c2b0ddf96d7690cef250ee03eec9cd886",
+    "roadmap/organization_metadata_provenance.py": "bc482d9f2b022f434379f3c8ed8d30cb9992ca91e79366740b3520fa8dc414ad",
+    "roadmap/organization_packaging.py": "b0536bc89ea4bdd48f56bed86b6ebe4e943435123c82ed91b092e3e997e00edb",
+    "roadmap/organize.py": "789c9578908c16d8ed0bc7aacadf7e1c05e9d41067eb5f5d1325d8a157e586f5",
+    "roadmap/portable_cli.py": "d849ddfd69912b95dcd0b218b59638437b9198ac27bb2a2c0a8d9b6c3628eeeb",
+    "roadmap/portable_exchange.py": "a7c7bf7da7e835571cb8b50f65f414ded7ce57ce7a6ebf5d5781067d4920c884",
+    "roadmap/portable_paradigm.py": "8aa40b105c7e749526e708e6f25f078a09ab2064014dcd1835cb15f53dad9210",
+    "roadmap/project_contract.py": "0c963de140a793a61b42a7c924aa8b5def8186eb273d64ab17aaeccc81d7a313",
+    "roadmap/project_flow.py": "9d88339b14bc9419380813ff34beea146fb31996a471806bcfa60c1c9a704a1e",
+    "roadmap/project_metrics.py": "42aa9e075020c5510ca172772e3fb88efecbaecb9b6a574d4c83763f4a5af102",
+    "roadmap/rc55.py": "9f8a685c2bca87c669d668081589875031f5a7d78df9437111d7933e0acd2b74",
+    "roadmap/rc56.py": "005b7dac1936d3f4f43b1ab6e74ddc0182a16b51c857136877b839bad5ee8f6f",
+    "roadmap/rc56_watch.py": "3855537f2a4f92d8d97cb9be94868cc85e1e46cf6df82c1996fdaf41769b3301",
+    "roadmap/rc57.py": "3ff7498c097b33256516ba3b7fd5e74f8c785f45cb1c29662ae1b3582b8723cf",
+    "roadmap/rc58.py": "68d28dbe84604cefab8e47da851b0f6455ad1de002854657c00f0bcacece0f84",
+    "roadmap/rc59.py": "b4c2362bd910205af34c7a2cc538292d4e0d5a4b9dafcb19063fc46d30125a52",
+    "roadmap/rc60.py": "953116bd40fd70a811814c5b1337dabbed3a40503ccf6aa816322ca17d65a3a9",
+    "roadmap/rc61.py": "f961514ad3575a6e688b7f936ce61113e864b0615baf4609043e6bbe81f2508f",
+    "roadmap/rc61_engineering.py": "a2288809ede195c5e59b7fe239f0484ccaab841a86da6f34801e608755c7f28a",
+    "roadmap/rc61_multirepo.py": "63dab359dc3fd6275f2042f942c5bdcea61d75f78b593c598796bb2000becf5c",
+    "roadmap/reexamination_evidence.py": "e86256cff29976d85eef13812bbd652c57b644fce4c9f3476f7f0ca7fe181dc2",
+    "roadmap/request_spec.py": "68abc6ec4347a8699f7df4f5d1bc708b351a710bc93b928794656158a2a7780a",
+    "roadmap/requirement_intake.py": "5cb458565a4e581cc4325f73f81b353a78d37373e4039a95440b4b804435399d",
+    "roadmap/requirement_revision.py": "f998ced06fbf218c84316f0b522502f7be20df90c0d45b7299d5812fa988a3c4",
+    "roadmap/runtime_guard.py": "c5ed78db342667431302b7facdf85d8f1210aea7cbe33bfea3e0d91cfc0f2b11",
+    "roadmap/scheduling.py": "c9c227faf4e5b248d1890e907dc16eefb339cedf2e1b6c292f1ed0051e8b0438",
+    "roadmap/scoped_host.py": "1b87fbeeb45ee4d640fbff78d9b3d2de15481e01e9c9c4ab4ff40e8334cea3bd",
+    "roadmap/semantic_plan.py": "5923beed5b02c937ce25a82ffd7c390f4d658940ce71421787bedc4f4aeb41ad",
+    "roadmap/single.py": "4cd7441ae3267cdd8b67da5b302f40477aa350642c08e3a9ea7f8a6df86ca0d1",
+    "roadmap/task.py": "0ab54119fc9a931b6d59d9359ad31515eac5e842963d7b1497318a02d8467740",
+    "roadmap/task_capabilities.py": "cdb01bfcd344558c79b0db6799cd3e0be46504a9865d45515328c2ae728a47e1",
+    "roadmap/test_adapter.py": "0f6b0647eebca71b776a77944d2959a578cbf7fc006bd0952d27995f245b8ae0",
+    "roadmap/test_matrix.py": "52976592abcb1d30d915280865b21538ddbc75456ed00e1da14b57805f670dfa",
+    "roadmap/wide_scan.py": "2d5558294f9ef68dc8691906a43efe234add824e20c6802ebfbcff30892dcf29",
+    "roadmap/windows_guard.py": "cdc8564185be3465d5570818c7665d00b898b18614ab62280efd3def87dd0932",
+    "roadmap/windows_paths.py": "f3dbad13144f8b87c51128790838b33385ea5a6193014a0192ae9a78cd3e76cb",
+    "roadmap/workspace_delivery.py": "ac86dcc80cd0da3df8c007bfdafba86e394f5b70b126aded41c5d6b69ac06871",
+    "tests/benchmark_project.py": "5b8c5b2e784234e8160169a812eacdbe7a2716c3aa814cbb0fca07204d182797",
+    "tests/packaging_root_cli_probe.py": "aed9a19547dad6e06f2809759079f1e98b256d03d625e638c27416158b01124a",
+    "tests/run_checkpoint.py": "4975efb7ad26d01c8264b9bf4c03f1e7ccdf9c5835abd29f1419345c0d9b2682",
+    "tests/stress_windows_guard.py": "c3624314025ac9d61e2fb54b8a2ccb67cb6a55421759230629ae2fb831e5e371",
+    "tests/test_adaptive_task.py": "a964fce802a0597068b7c4daba7d135e4142a14392b7114c37f71067ff13c871",
+    "tests/test_autonomy_bounded.py": "d93d0ec13130130d6e7da09c58178d7a112fdb0f0f351228aef49ec5b6a80d7e",
+    "tests/test_autonomy_compose.py": "564c3633a474dbe428f4580d38a3ffaaf13e413e4d770ac23e8101d1e99cbd96",
+    "tests/test_autonomy_host.py": "f088c8acc7d579287dba239ccdb5c57c178ed8aee309f2b4e3234ab76835666e",
+    "tests/test_autonomy_outbox.py": "7e0a1d10d5e7084a658a0b583e7b076f1e1eeb8649abc90316620b795d7cc60c",
+    "tests/test_autonomy_planner_blocked.py": "93636090ea7b9634ad8ca40584fabb625a0dce6747811e300bc539d5f431aad4",
+    "tests/test_autonomy_project.py": "ebad6678b31e3a07100bc1a7f675ea389052dee007ae8fe6db8a657e067f104b",
+    "tests/test_autonomy_project_compose.py": "041d8cee7a06c073482fdbe62a17a4817baa7f1e5782b20231429901525f1b2b",
+    "tests/test_autonomy_project_interrupt.py": "0f7c97ba50c4bcb086af0f33dfa4d7ed93922b69c100ba6c23bd5389e74348a9",
+    "tests/test_autonomy_reexamination.py": "01e6f1191df690d5f84aec57c0904aa0132225d189558983d73c406e80468e89",
+    "tests/test_autonomy_selective.py": "f31735793cc855f41f74aea8d61382e521ffe76b4e8492f4fe2065b801178c7d",
+    "tests/test_content_adaptation.py": "31ad338f40f509d1d063ec89ed12bcea44da26b45227400fec31463a80b25856",
+    "tests/test_coordinator_rules.py": "35a70afdffd041c4cdb1227676c2a8e663849fbd00389ba3776ebe33add04fc1",
+    "tests/test_coordinator_status.py": "769008c63219654a2e26b575ff7fe708bc0e901c4c1319fd9e747504163f08f1",
+    "tests/test_implementation_consumer.py": "ff4964c1a3f761673e2356b2ec90fab73d398af36aac0109b449d20795d970a7",
+    "tests/test_implementation_handoff.py": "d92551864186b76f40a5c0a93f6943c71c988491878b9a5a3177b9af3d36c927",
+    "tests/test_implementation_provider.py": "1d88398401e6728d09caef518831bc4c01c12282249b93daf0f298d603ee9b4a",
+    "tests/test_intake_batch.py": "66b7ef7d6ed7bba394a57a22a2714de22e3ce3571e9b14335382b650046467d5",
+    "tests/test_m1_gate.py": "266642dea0887c24cdc55c009e99d94cf185b0a8907ded5c001ce3c808094591",
+    "tests/test_managed_project.py": "fa1658d9c0820761a960086ef1c3b2888e7b3dba696221465aeceb6208f4ae1f",
+    "tests/test_native_windows_candidate.py": "8f02adea7a3e3b992bbdbe62baab92ca8bf65edc6e2a7bc1075ae6a80cf12bd6",
+    "tests/test_obligations.py": "445af95586d3ef9dbab4fec01a6249db1c04e9ff4b71a77ff03ae106fe4e02a1",
+    "tests/test_organization_dynamic.py": "239f8fc36437d92bee87bc9609e3a92f9ce97bb13cce19bc975e741d08dd97b2",
+    "tests/test_organization_entrypoint_fields.py": "2a67cd76b688f50d3f49f3787a27e1a3baa8b0021eaec1b13e5f2eaca3619874",
+    "tests/test_organization_entrypoint_flow.py": "45c0f31f115d3460dc9e483f353a4a129e680c83da18bf4f0b6bc9a405112d04",
+    "tests/test_organization_entrypoints.py": "37e6774d2191cfc4de9832c02f1944ec8b2aace7c676ce8601ce241194d8c265",
+    "tests/test_portable_exchange.py": "e4607f72b340a83485b34b5a87bbf530436eae7a2f52f116eeec76f98a28b845",
+    "tests/test_portable_paradigm.py": "a85e41caa2084f6c1b52d9fff741d2ea73f86a6d488075e67ff2bc6ce7581fc6",
+    "tests/test_project_contract.py": "4ea54e3d47156a804c8c5e0d1a8deeba7f426bc0c1d3298fd6f556a1d1a88191",
+    "tests/test_requirement_intake.py": "1e34c4541710ff8e36894ddea531eadca7e4a8459516becb05def05241f5d728",
+    "tests/test_requirement_revision.py": "8b5a8a3ad3391565a3b4fa4b6f0d47cbd58c8aeea40176dbe64727c57c2e9c0c",
+    "tests/test_scheduling.py": "5c8229bf9750b645fa5e7d5327411b885c761931bb4a525abc1e7d4356af3a94",
+    "tests/test_single_delivery.py": "84827526af88d5a4a184b70c328e261b7997e816098c06bd8b0214ad395fdf4f",
+    "tests/test_single_policy.py": "4d2ff0bf26dcb0801852b30d0ebe9e1b29590f12bccb2e97855fe56271fc0638",
+    "tests/test_windows_guard_lifecycle.py": "102c4d01a37fb7eab643e8f56106efdafb929c1e7e2ca35161cf7accce2ea295",
+    "tests/test_windows_portability.py": "ac14a31295d01259f935515ca25d5da230e3946ed20ab6c59c0e9f69cec163f4",
+    "tests/test_workspace_delivery.py": "01d67170be37665ed0a1959fa2b5fee41c73618f8b1e8c47fc0118f504767471"
+  },
+  "stress": [
+    {
+      "elapsed_seconds_by_request": [
+        61.328,
+        77.578,
+        77.438,
+        60.969,
+        60.359,
+        60.547,
+        61.515,
+        62.172,
+        57.422,
+        60.812,
+        52.891,
+        57.891,
+        44.422,
+        44.579,
+        30.407,
+        30.579,
+        61.469,
+        61.765,
+        62.063,
+        62.031,
+        59.938,
+        61.531,
+        59.25,
+        62.844
+      ],
+      "passed": 24,
+      "peak_profiles": 2,
+      "processes": 2,
+      "profiles_created": 24,
+      "profiles_deleted": 24,
+      "requests": 24,
+      "seconds": 198.156,
+      "slowest": 77.578,
+      "threads": 4,
+      "valid": true
+    },
+    {
+      "elapsed_seconds_by_request": [
+        61.282,
+        62.485,
+        31.016,
+        14.453,
+        120.344,
+        125.156,
+        107.656,
+        109.843,
+        118.125,
+        89.953,
+        108.25,
+        87.359,
+        133.891,
+        135.063,
+        130.328,
+        121.922,
+        76.797,
+        75.547,
+        28.922,
+        14.422,
+        112.344,
+        119.578,
+        111.797,
+        118.875
+      ],
+      "passed": 24,
+      "peak_profiles": 2,
+      "processes": 3,
+      "profiles_created": 24,
+      "profiles_deleted": 24,
+      "requests": 24,
+      "seconds": 240.516,
+      "slowest": 135.063,
+      "threads": 4,
+      "valid": true
+    },
+    {
+      "elapsed_seconds_by_request": [
+        75.141,
+        75.0,
+        69.5,
+        70.0,
+        57.61,
+        58.234,
+        76.937,
+        78.391,
+        46.766,
+        46.891,
+        83.938,
+        84.218,
+        54.14,
+        55.235,
+        72.5,
+        71.297,
+        26.265,
+        25.703,
+        87.328,
+        88.859,
+        58.391,
+        56.282,
+        67.469,
+        67.078,
+        13.703,
+        13.453,
+        78.562,
+        79.531,
+        65.625,
+        64.438,
+        59.688,
+        60.75
+      ],
+      "passed": 32,
+      "peak_profiles": 2,
+      "processes": 4,
+      "profiles_created": 32,
+      "profiles_deleted": 32,
+      "requests": 32,
+      "seconds": 282.188,
+      "slowest": 88.859,
+      "threads": 2,
+      "valid": true
+    }
+  ],
+  "traced": {
+    "failed": 5,
+    "last_markers": [
+      [
+        "start"
+      ],
+      [
+        "start"
+      ],
+      [],
+      [],
+      [
+        "start",
+        "loaded",
+        "files",
+        "sockets",
+        "CPC_PORT",
+        "CPC_PORT6",
+        "child"
+      ]
+    ],
+    "total": 8
+  },
+  "windows": {
+    "failed_modules": [],
+    "modules": {
+      "test_adaptive_task": {
+        "log_sha256": "215579882d1d84e9854a80a42776d43931b927874f47c0062751aad4e4cc50b5",
+        "ok": true,
+        "seconds": 261.55,
+        "skip": [
+          "test_receipt_symlink_rejected_when_host_can_create_it"
+        ],
+        "total": 18
+      },
+      "test_autonomy_bounded": {
+        "log_sha256": "c6f126b1768554523378680f4fe93064f5c56abddc051a8397231713cbf4c6cf",
+        "ok": true,
+        "seconds": 99.31,
+        "skip": [],
+        "total": 8
+      },
+      "test_autonomy_compose": {
+        "log_sha256": "635349039ae9edae807d6327c7c1c5349f9e1a51f81cd5ef936de89b48aafb0b",
+        "ok": true,
+        "seconds": 52.58,
+        "skip": [],
+        "total": 6
+      },
+      "test_autonomy_host": {
+        "log_sha256": "fc96aa7a28ca4f4f943eccdab9ba005c9d1602f36c5c816152eaa7b31d292e4d",
+        "ok": true,
+        "seconds": 486.44,
+        "skip": [],
+        "total": 13
+      },
+      "test_autonomy_outbox": {
+        "log_sha256": "d67b6d8b0e62dc4c7a5964c77da766ba09d9c7a47acd9a120d7476cfd61b60a2",
+        "ok": true,
+        "seconds": 1.8,
+        "skip": [],
+        "total": 1
+      },
+      "test_autonomy_planner_blocked": {
+        "log_sha256": "a0e92fb7603244bdc45c6cd4e3fedac1d918668e343dffe85da2185dc6b92a0d",
+        "ok": true,
+        "seconds": 9.81,
+        "skip": [],
+        "total": 4
+      },
+      "test_autonomy_project": {
+        "log_sha256": "7953413a574d4c55f5f82f5a28cca141a5bb318e67206d3696207d7b999b5995",
+        "ok": true,
+        "seconds": 94.23,
+        "skip": [
+          "test_real_restart_keeps_existing_jobs"
+        ],
+        "total": 6
+      },
+      "test_autonomy_project_compose": {
+        "log_sha256": "34d537f512b969c7a5890de1bca405e44a323272c70a3673ff2a6749e47e17dd",
+        "ok": true,
+        "seconds": 145.88,
+        "skip": [],
+        "total": 2
+      },
+      "test_autonomy_project_interrupt": {
+        "log_sha256": "894dd81f092825f9525996a21705fb415d1a5a653d4e5cd2c307c6c1981a6be4",
+        "ok": true,
+        "seconds": 397.31,
+        "skip": [],
+        "total": 11
+      },
+      "test_autonomy_reexamination": {
+        "log_sha256": "38dced0b8fae7b81de965a92f92915e678fdb83665a0caff07da892b9b973b81",
+        "ok": true,
+        "seconds": 960.17,
+        "skip": [],
+        "total": 19
+      },
+      "test_autonomy_selective": {
+        "log_sha256": "2c31460de495af11dee8a32ab91fa445c3ae5703d570d804e11571f4d1359d93",
+        "ok": true,
+        "seconds": 149.83,
+        "skip": [],
+        "total": 3
+      },
+      "test_content_adaptation": {
+        "log_sha256": "e5af6449cceb413cd6c836d9a0d6409e4f9a0c317cfd2d0a6343a1d2e8ad8aa3",
+        "ok": true,
+        "seconds": 274.8,
+        "skip": [],
+        "total": 11
+      },
+      "test_coordinator_rules": {
+        "log_sha256": "ae22c2d72ea14be30bc41e85199e620915109e78de71149e655b1f31effb6c53",
+        "ok": true,
+        "seconds": 0.48,
+        "skip": [],
+        "total": 4
+      },
+      "test_coordinator_status": {
+        "log_sha256": "a0120573c13ec57fae1a27aa5c150194e56677e35b48d264d848220fda9d7887",
+        "ok": true,
+        "seconds": 140.31,
+        "skip": [],
+        "total": 10
+      },
+      "test_implementation_consumer": {
+        "log_sha256": "071ab3f9437a8c3a9480095d1034bbde6a143b6c2569271679239b5ff20bfe8a",
+        "ok": true,
+        "seconds": 10.36,
+        "skip": [
+          "test_independent_guard_and_full_approved_projection",
+          "test_invalid_guarded_closure_quarantines",
+          "test_large_consumer_uses_guarded_stdin_only_with_explicit_policy",
+          "test_missing_consumer_guard_never_applies_or_retries"
+        ],
+        "total": 4
+      },
+      "test_implementation_handoff": {
+        "log_sha256": "b9a0d075bb3be073654c135d0c804957960248721cc51b007c4561a1de4fb1bf",
+        "ok": true,
+        "seconds": 44.7,
+        "skip": [],
+        "total": 3
+      },
+      "test_implementation_provider": {
+        "log_sha256": "bea1ada610ceb217e10875ccce9572cb79b9d6245bef8e6d66fde76178cae2e6",
+        "ok": true,
+        "seconds": 33.67,
+        "skip": [
+          "test_failed_baseline_never_writes_candidate",
+          "test_failed_validation_quarantines_without_rebound",
+          "test_guard_and_independent_consumer_rebind",
+          "test_large_file_needs_explicit_stdin_and_is_not_echoed"
+        ],
+        "total": 6
+      },
+      "test_install": {
+        "log_sha256": "67b347ffb9fae465139f7a83664a755d7ef964e47ad597ae2f9e3cb8160bbaa8",
+        "ok": true,
+        "seconds": 8.45,
+        "skip": [
+          "test_do_not_follow_dangling_target_symlink"
+        ],
+        "total": 11
+      },
+      "test_intake_batch": {
+        "log_sha256": "890d036e5ec2d73c52c6f58c47b5ab63de43658c171640a87d5b99fca73e86d0",
+        "ok": true,
+        "seconds": 0.56,
+        "skip": [],
+        "total": 1
+      },
+      "test_m1_gate": {
+        "log_sha256": "4636a5e4e5bb9a017ae9af6b9a4e0a59bcc49b49f86dae59d8f7623dbc3f4caf",
+        "ok": true,
+        "seconds": 98.42,
+        "skip": [],
+        "total": 4
+      },
+      "test_managed_project": {
+        "log_sha256": "4469133c625f4b6e2fc9a944f21e50b12f70bc24c7d62ace97f2efb2cfd329b4",
+        "ok": true,
+        "seconds": 1249.25,
+        "skip": [],
+        "total": 6
+      },
+      "test_native_windows_candidate": {
+        "log_sha256": "73c0e171dced75558dd3e16f55828cd50ed4e4a096645d91e97dfbcf46737627",
+        "ok": true,
+        "seconds": 142.83,
+        "skip": [],
+        "total": 7
+      },
+      "test_obligations": {
+        "log_sha256": "1ec11ed8c10a5ace483c103a1205d75bed0cf7ed5763dd5120692eaa58716682",
+        "ok": true,
+        "seconds": 300.88,
+        "skip": [],
+        "total": 7
+      },
+      "test_organization_dynamic": {
+        "log_sha256": "50bc69364638cf1ea9f57ee88edd884426413b56fe38b44d3f876583e35c362d",
+        "ok": true,
+        "seconds": 59.33,
+        "skip": [],
+        "total": 8
+      },
+      "test_organization_entrypoint_fields": {
+        "log_sha256": "737af7749275d771aecf12aa7877e685ef1fcd06c47065f754660a395de31cb3",
+        "ok": true,
+        "seconds": 33.77,
+        "skip": [],
+        "total": 5
+      },
+      "test_organization_entrypoint_flow": {
+        "log_sha256": "5cc543b92b96069b9ad24ff62cde8955d1fc0931f89fbf62b8bc33d9bdf23c50",
+        "ok": true,
+        "seconds": 18.88,
+        "skip": [],
+        "total": 4
+      },
+      "test_organization_entrypoints": {
+        "log_sha256": "8fc7284e9289342a7dc4b604c9af2b0c7f8aa4017c0abaadb1ec27fae539c795",
+        "ok": true,
+        "seconds": 56.11,
+        "skip": [],
+        "total": 9
+      },
+      "test_portable_exchange": {
+        "log_sha256": "7ab0eedea46c7533dc7b1cff385890abff7c1673b9cf192c70139b72261418aa",
+        "ok": true,
+        "seconds": 28.25,
+        "skip": [
+          "test_portable_full_guarded_roundtrip"
+        ],
+        "total": 2
+      },
+      "test_portable_paradigm": {
+        "log_sha256": "fa31523d0f30ffddedb465cc2a0be94b4145dd7ef5a8a000f887b9f1bbfc5695",
+        "ok": true,
+        "seconds": 21.73,
+        "skip": [],
+        "total": 2
+      },
+      "test_project_contract": {
+        "log_sha256": "ce8e4d24856ca02c9e3fa4e45413ad2131893c979904316f428e7ccb1f159fb7",
+        "ok": true,
+        "seconds": 10.41,
+        "skip": [],
+        "total": 3
+      },
+      "test_requirement_intake": {
+        "log_sha256": "923fa81c4963ef74e563232c924cf9aaade0e5be99c5264419e0da1c8456ff56",
+        "ok": true,
+        "seconds": 25.09,
+        "skip": [],
+        "total": 4
+      },
+      "test_requirement_revision": {
+        "log_sha256": "f7ab6ea094d427c97bd445a2c7aa9bdd4250ae13d6756cfd471c5ba333443604",
+        "ok": true,
+        "seconds": 21.11,
+        "skip": [],
+        "total": 3
+      },
+      "test_scheduling": {
+        "log_sha256": "b4492eae62dedce5c4e55d03b18a668321c2717a34325b4887843a3ba468ef1b",
+        "ok": true,
+        "seconds": 9.52,
+        "skip": [],
+        "total": 4
+      },
+      "test_single_delivery": {
+        "log_sha256": "5a54f06688abec529bae726badf7cca60e969197b4f025ba31e1b623962a1cd6",
+        "ok": true,
+        "seconds": 249.52,
+        "skip": [],
+        "total": 5
+      },
+      "test_single_policy": {
+        "log_sha256": "cbb07c161884d3902c49a4310bec601373c8d6edf00ee7ffe60683765e47f8e9",
+        "ok": true,
+        "seconds": 0.66,
+        "skip": [],
+        "total": 3
+      },
+      "test_windows_guard_lifecycle": {
+        "log_sha256": "11a32185324419cee39ef4f94894d7043e9d72c50e81adad50b0bd1ba3045fb5",
+        "ok": true,
+        "seconds": 43.17,
+        "skip": [],
+        "total": 7
+      },
+      "test_windows_portability": {
+        "log_sha256": "f92a59fc9d516c7bb6ecfa84187990f226f597dffce29ea97b8d6f537d76d687",
+        "ok": true,
+        "seconds": 21.06,
+        "skip": [
+          "test_symlink_alias_preserves_exact_root"
+        ],
+        "total": 7
+      },
+      "test_workspace_delivery": {
+        "log_sha256": "eb38ce6161bc99d40f333b3671a26083280e98519456d3842b039889c99bfded",
+        "ok": true,
+        "seconds": 1.16,
+        "skip": [],
+        "total": 5
+      }
+    },
+    "platform": "win32",
+    "python": "3.12.10",
+    "skipped": 13,
+    "total": 236,
+    "unchanged": true
+  }
+}
