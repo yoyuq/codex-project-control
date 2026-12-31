@@ -2,6 +2,7 @@
 import argparse
 import ast
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -44,17 +45,47 @@ def local_git_env():
     return env
 
 
-def local_git_executable():
+@lru_cache(maxsize=8)
+def _git_backend(exe):
+    """Avoid spawning a second process per Git read via the Windows cmd shim."""
+    shim=Path(exe)
+    if os.name!='nt' or shim.parent.name.lower()!='cmd':
+        return exe
+    from .windows_paths import reject_reparse
+    root=shim.parent.parent
+    result=subprocess.run([exe,'--exec-path'],cwd=shim.parent,env=local_git_env(),
+                          capture_output=True,timeout=15)
+    if result.returncode:
+        return exe
+    reported=Path(os.fsdecode(result.stdout.strip()))
+    for distribution in ('ucrt64','mingw64','mingw32'):
+        prefix=root/distribution
+        backend=prefix/'bin'/'git.exe'
+        if reported==prefix/'libexec'/'git-core' and backend.is_file():
+            reject_reparse(backend)
+            return str(backend)
+    return exe
+
+
+def _git_launcher():
     exe = shutil.which("git", path=local_git_env()["PATH"])
     need(exe and os.path.isabs(exe), "trusted Git executable is not installed on PATH")
     return exe
+
+
+def local_git_executable():
+    return _git_backend(_git_launcher())
 
 
 def local_git(repo, *args):
     # No working-tree reads, checkout, submodule walking, textconv, or lazy remote fetches.
     r = subprocess.run([local_git_executable(), "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(repo), *args],
                        env=local_git_env(), check=False, capture_output=True, timeout=15)
-    need(r.returncode == 0, "committed local Git evidence unavailable")
+    if r.returncode:
+        # Keep paths, refs, config values and raw stderr out of user-facing errors.
+        command=args[0] if args and re.fullmatch('[a-z-]+',args[0]) else 'plumbing'
+        need(False, f"committed local Git evidence unavailable ({command}, exit={r.returncode}, "
+                    f"stderr_sha256={hashlib.sha256(r.stderr).hexdigest()})")
     return r.stdout
 
 
@@ -98,7 +129,8 @@ def read_blobs(repo, selected):
     need(all(HEX.fullmatch(oid) and type(size) is int and 0 <= size <= MAX_BLOB
              for oid,size in requested) and sum(size for _,size in requested) <= MAX_TOTAL_SOURCE_BYTES,
          "invalid committed blob batch")
-    process = subprocess.run([local_git_executable(), "--no-optional-locks", "-c", "core.fsmonitor=false",
+    # A one-shot batch must not spawn an extra process to discover the backend.
+    process = subprocess.run([_git_launcher(), "--no-optional-locks", "-c", "core.fsmonitor=false",
                               "-C", str(repo), "cat-file", "--batch"], env=local_git_env(),
                              input=b"".join(oid.encode("ascii")+b"\n" for oid,_ in requested),
                              capture_output=True, check=False, timeout=30)

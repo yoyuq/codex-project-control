@@ -1,6 +1,6 @@
 # M4.2 由总控调度 Codex 工作者
 
-真实开源项目的独立适配器、上游验收范围与长测结果见 [Django 历史缺陷演练](DJANGO.md)。
+真实开源项目的接入与验收范围见 [通用 Python 包工作流与 Tornado 并发长测](TORNADO.md) 和 [Django 历史缺陷演练](DJANGO.md)。
 
 适用范围为现有的 Python 局部修复与组合交付。已获授权的宿主可传入受信 Codex CLI 的绝对路径，总控自动按任务选择角色。无需用户逐条派单或准备四个 Python 脚本。
 

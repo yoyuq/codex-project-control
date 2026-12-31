@@ -59,8 +59,7 @@ def main():
               'test_autonomy_host','test_obligations','test_single_delivery','test_m1_gate']
     jobs=sorted(names,key=lambda n: priority.index(n) if n in priority else len(priority))
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        results=dict(pool.map(run,[n for n in jobs if n!='test_adaptive_task']))
-    results.update([run('test_adaptive_task')])
+        results=dict(pool.map(run,jobs))
     errors=[k for k,v in results.items() if not v['ok']]
     summary=dict(platform=sys.platform,python=sys.version.split()[0],unchanged=before==snapshot(),
                  total=sum(v['total'] for v in results.values()),skipped=sum(len(v['skip']) for v in results.values()),

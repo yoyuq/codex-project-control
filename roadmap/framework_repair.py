@@ -39,7 +39,7 @@ def select_regions(files, brief):
 
 def region(text, name):
     nodes = [n for n in ast.parse(text).body
-             if isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == name]
+             if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name]
     need(len(nodes) == 1, 'nonunique symbol')
     node = nodes[0]
     lines = text.splitlines(keepends=True)
@@ -49,7 +49,7 @@ def region(text, name):
 
 def shape(source):
     nodes = ast.parse(source).body
-    need(len(nodes) == 1 and isinstance(nodes[0], (ast.ClassDef, ast.FunctionDef)), 'additional definition')
+    need(len(nodes) == 1 and isinstance(nodes[0], (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)), 'additional definition')
     obj = nodes[0]
     for n in ast.walk(obj):
         need(not isinstance(n, (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal)), 'unsupported side effects')
@@ -62,7 +62,7 @@ def shape(source):
         return ast.dump(fn)
     if isinstance(obj, ast.ClassDef):
         for item in obj.body:
-            if isinstance(item, ast.FunctionDef):
+            if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 header(item)
         return ast.dump(obj)
     return header(obj)

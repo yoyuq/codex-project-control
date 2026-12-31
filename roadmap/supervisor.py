@@ -229,6 +229,9 @@ def run(args):
 
 
 def main(argv):
+    if any(v=='--framework-profile' or v.startswith('--framework-profile=') for v in argv):
+        from .framework_flow import main as framework
+        return framework(argv)
     parser = argparse.ArgumentParser(prog='cpc run', allow_abbrev=False)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--brief')

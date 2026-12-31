@@ -37,29 +37,9 @@ CASES = {
               'Keep mixed valid rows, arity checks, expressions and subquery behavior.'),
 }
 
-ORACLE = r"""
-import sys,os,unittest,json
-import importlib.util, importlib.machinery, io, zipfile
-archive=os.path.abspath('framework.zip')
-with open(archive,'rb') as stream:
-    bundle=zipfile.ZipFile(io.BytesIO(stream.read()))
-class Source(importlib.machinery.SourceFileLoader):
-    def get_data(self,path):
-        try:
-            return bundle.read(os.path.relpath(path,archive).replace(os.sep,'/'))
-        except KeyError as exc:
-            raise FileNotFoundError(path) from exc
-    def get_code(self,fullname):
-        return self.source_to_code(self.get_data(self.path),self.path)
-class Packages:
-    @staticmethod
-    def find_spec(fullname,path=None,target=None):
-        stem=fullname.replace('.','/')
-        for key in (stem+'/__init__.py',stem+'.py'):
-            if key in bundle.NameToInfo:
-                file=os.path.join(archive,*key.split('/'))
-                return importlib.util.spec_from_file_location(fullname,file,loader=Source(fullname,file))
-sys.meta_path.insert(0,Packages)
+from roadmap.framework_runtime import LOADER
+
+ORACLE = LOADER + r"""
 import django
 from django.conf import settings
 settings.configure(SECRET_KEY='offline', USE_I18N=True, USE_TZ=False, LANGUAGE_CODE='en',

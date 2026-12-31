@@ -1,0 +1,299 @@
+{
+  "source_sha256": "f22c864408970e798210b22c4631902abee2ff88d5f9f35ce6084047302aacf7",
+  "base": "d2bd3a854e16c47d4a16b68ab92207ec2cd9b51b",
+  "windows": {
+    "modules": 42,
+    "passed": 258,
+    "skipped": 13,
+    "failures": 0,
+    "checkpoint_sha256": "cd268c49172b9eab751b35202ff2a1d255a46b37ecac5039dba7ae96d007bb2e"
+  },
+  "linux": {
+    "passed": 48,
+    "supplement": [
+      "test_adaptive_task.Adaptive.test_receipt_symlink_rejected_when_host_can_create_it",
+      "test_autonomy_project.UnifiedProject.test_real_restart_keeps_existing_jobs",
+      "test_implementation_consumer.Consumer.test_independent_guard_and_full_approved_projection",
+      "test_implementation_consumer.Consumer.test_invalid_guarded_closure_quarantines",
+      "test_implementation_consumer.Consumer.test_large_consumer_uses_guarded_stdin_only_with_explicit_policy",
+      "test_implementation_consumer.Consumer.test_missing_consumer_guard_never_applies_or_retries",
+      "test_implementation_provider.GuardedProvider.test_failed_baseline_never_writes_candidate",
+      "test_implementation_provider.GuardedProvider.test_failed_validation_quarantines_without_rebound",
+      "test_implementation_provider.GuardedProvider.test_guard_and_independent_consumer_rebind",
+      "test_implementation_provider.GuardedProvider.test_large_file_needs_explicit_stdin_and_is_not_echoed",
+      "test_install.InstallTest.test_do_not_follow_dangling_target_symlink",
+      "test_portable_exchange.Portable.test_portable_full_guarded_roundtrip",
+      "test_windows_portability.GitRootAndEolTest.test_symlink_alias_preserves_exact_root"
+    ],
+    "log_sha256": "a90330ab8e7d14a35ecb44c07ac63470b2e7b98c9ceef8023447b880a89d80b7"
+  },
+  "requests": [
+    {
+      "request": 0,
+      "tree": "ad2a03032c04c672651ca2a577e478e7db71eb28",
+      "patch_sha256": "eb0632731a6a07a9aa514f0a563cef25f5ac738e9a7076098402d6b8ef974c5f",
+      "archive": "20355bc89641dffa5b813f1342bd816c20ac12053b6f4e6725b21089dc121653",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "PathMatches": 1,
+        "HTTPHeaders": 1
+      },
+      "seconds": 264.529
+    },
+    {
+      "request": 1,
+      "tree": "48910c2319214564fc16d35685c81eb36305127d",
+      "patch_sha256": "4a1a6b8c1372b995c2ba44dafe62e64ea72532c4cc8a266109f7b9be8d7807b3",
+      "archive": "35f9be65a70cf378325a55fdc45e73149a0c449a27cacb00b5822c8c2a5dd5d4",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "HTTPHeaders": 1,
+        "PathMatches": 1
+      },
+      "seconds": 325.487
+    },
+    {
+      "request": 2,
+      "tree": "c0040910b1da6852b4b9613d842268038552622c",
+      "patch_sha256": "8c26784e4c5f8a67efb6c904f3e501166871160817fda662f8df1eb1f5dca21c",
+      "archive": "95f1c73daa4af8ac7ad0ce0b3d5dbdc76395843638bdf7b9673a9a6b2df4acc5",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "PathMatches": 1,
+        "HTTPHeaders": 1
+      },
+      "seconds": 294.179
+    },
+    {
+      "request": 3,
+      "tree": "ad2a03032c04c672651ca2a577e478e7db71eb28",
+      "patch_sha256": "eb0632731a6a07a9aa514f0a563cef25f5ac738e9a7076098402d6b8ef974c5f",
+      "archive": "20355bc89641dffa5b813f1342bd816c20ac12053b6f4e6725b21089dc121653",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "PathMatches": 1,
+        "HTTPHeaders": 1
+      },
+      "seconds": 362.442
+    },
+    {
+      "request": 4,
+      "tree": "ad2a03032c04c672651ca2a577e478e7db71eb28",
+      "patch_sha256": "eb0632731a6a07a9aa514f0a563cef25f5ac738e9a7076098402d6b8ef974c5f",
+      "archive": "20355bc89641dffa5b813f1342bd816c20ac12053b6f4e6725b21089dc121653",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "HTTPHeaders": 1,
+        "PathMatches": 1
+      },
+      "seconds": 346.878
+    },
+    {
+      "request": 5,
+      "tree": "c0040910b1da6852b4b9613d842268038552622c",
+      "patch_sha256": "8c26784e4c5f8a67efb6c904f3e501166871160817fda662f8df1eb1f5dca21c",
+      "archive": "95f1c73daa4af8ac7ad0ce0b3d5dbdc76395843638bdf7b9673a9a6b2df4acc5",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "PathMatches": 1,
+        "HTTPHeaders": 1
+      },
+      "seconds": 366.502
+    },
+    {
+      "request": 6,
+      "tree": "c0040910b1da6852b4b9613d842268038552622c",
+      "patch_sha256": "8c26784e4c5f8a67efb6c904f3e501166871160817fda662f8df1eb1f5dca21c",
+      "archive": "95f1c73daa4af8ac7ad0ce0b3d5dbdc76395843638bdf7b9673a9a6b2df4acc5",
+      "operations": 6,
+      "rejections": 0,
+      "attempts": {
+        "PathMatches": 1,
+        "HTTPHeaders": 1
+      },
+      "seconds": 214.329
+    },
+    {
+      "request": 7,
+      "tree": "c0040910b1da6852b4b9613d842268038552622c",
+      "patch_sha256": "8c26784e4c5f8a67efb6c904f3e501166871160817fda662f8df1eb1f5dca21c",
+      "archive": "95f1c73daa4af8ac7ad0ce0b3d5dbdc76395843638bdf7b9673a9a6b2df4acc5",
+      "operations": 8,
+      "rejections": 1,
+      "attempts": {
+        "HTTPHeaders": 1,
+        "PathMatches": 2
+      },
+      "seconds": 245.062
+    },
+    {
+      "request": 8,
+      "tree": "b3a080a34637a7fda21f047fc76cf52a4506ef84",
+      "patch_sha256": "01fce6a8a1da0068b3d0249e139af70a76f73dbcdca52d69d76ffec8fed02968",
+      "archive": "5adc657e157b3b59d8261caa49665a562308ee022eac8a6f814b5502d52bc798",
+      "operations": 8,
+      "rejections": 1,
+      "attempts": {
+        "PathMatches": 2,
+        "HTTPHeaders": 1
+      },
+      "seconds": 253.52
+    }
+  ],
+  "actions": {
+    "review_plan": 9,
+    "locate": 9,
+    "review": 20,
+    "revise": 20
+  },
+  "slots": {
+    "2": 56,
+    "4": 2
+  },
+  "peak_requests": 3,
+  "max_host_queue_ms": 27172,
+  "soak_by_version": {
+    "0": 61,
+    "1": 59,
+    "2": 59,
+    "3": 60,
+    "4": 60,
+    "5": 60,
+    "6": 60,
+    "7": 60,
+    "8": 60
+  },
+  "stats_ms": {
+    "queue_ms": {
+      "p50": 9640,
+      "p95": 30047,
+      "max": 119063
+    },
+    "runtime_ms": {
+      "p50": 234,
+      "p95": 1235,
+      "max": 18468
+    },
+    "probe_ms": {
+      "p50": 3625,
+      "p95": 4890,
+      "max": 7625
+    },
+    "startup_ms": {
+      "p50": 187,
+      "p95": 688,
+      "max": 4921
+    },
+    "business_ms": {
+      "p50": 2625,
+      "p95": 4937,
+      "max": 11594
+    },
+    "cpu_ms": {
+      "p50": 1906,
+      "p95": 2359,
+      "max": 3078
+    },
+    "oracle_ms": {
+      "p50": 2891,
+      "p95": 5750,
+      "max": 14969
+    },
+    "total_ms": {
+      "p50": 18359,
+      "p95": 40500,
+      "max": 141313
+    }
+  },
+  "campaign": {
+    "seconds": 3612.88,
+    "requests": 9,
+    "replays": 9,
+    "stress": [
+      {
+        "requests": 6,
+        "passed": 6,
+        "valid": true,
+        "processes": 2,
+        "threads": 2,
+        "seconds": 60.718,
+        "slowest": 36.0,
+        "source": {
+          "windows_guard.py": "0f21ed24b01ddc971709ecb07f76933e76f94a0b37abd04ed5e9779d1d31f7aa",
+          "task_capabilities.py": "cdb01bfcd344558c79b0db6799cd3e0be46504a9865d45515328c2ae728a47e1",
+          "stress_windows_guard.py": "c3624314025ac9d61e2fb54b8a2ccb67cb6a55421759230629ae2fb831e5e371"
+        }
+      },
+      {
+        "requests": 6,
+        "passed": 6,
+        "valid": true,
+        "processes": 2,
+        "threads": 2,
+        "seconds": 78.765,
+        "slowest": 54.343,
+        "source": {
+          "windows_guard.py": "0f21ed24b01ddc971709ecb07f76933e76f94a0b37abd04ed5e9779d1d31f7aa",
+          "task_capabilities.py": "cdb01bfcd344558c79b0db6799cd3e0be46504a9865d45515328c2ae728a47e1",
+          "stress_windows_guard.py": "c3624314025ac9d61e2fb54b8a2ccb67cb6a55421759230629ae2fb831e5e371"
+        }
+      },
+      {
+        "requests": 6,
+        "passed": 6,
+        "valid": true,
+        "processes": 2,
+        "threads": 2,
+        "seconds": 39.891,
+        "slowest": 23.172,
+        "source": {
+          "windows_guard.py": "0f21ed24b01ddc971709ecb07f76933e76f94a0b37abd04ed5e9779d1d31f7aa",
+          "task_capabilities.py": "cdb01bfcd344558c79b0db6799cd3e0be46504a9865d45515328c2ae728a47e1",
+          "stress_windows_guard.py": "c3624314025ac9d61e2fb54b8a2ccb67cb6a55421759230629ae2fb831e5e371"
+        }
+      }
+    ],
+    "operations": 58,
+    "peak_host": 2,
+    "host_during_regression": 58,
+    "checks_during_regression": 422,
+    "soak": [
+      136,
+      135,
+      134,
+      134
+    ],
+    "checks": 575,
+    "peak_guard": 3,
+    "endpoint_reallocations": [],
+    "maxima": {
+      "queue_ms": 119063,
+      "runtime_ms": 18468,
+      "probe_ms": 7625,
+      "startup_ms": 4921,
+      "business_ms": 11594,
+      "cpu_ms": 3078,
+      "oracle_ms": 14969,
+      "total_ms": 141313
+    },
+    "full_exit": 0,
+    "unchanged": true
+  },
+  "django": {
+    "tree": "f66013ee248c8a46a74ea17a042dec78e9c9d8a6",
+    "tests": [
+      69,
+      69
+    ],
+    "business_ms": [
+      3328,
+      3657
+    ]
+  }
+}

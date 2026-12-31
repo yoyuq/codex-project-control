@@ -42,9 +42,10 @@ class Project:
         if repo is not None:
             repo=Path(repo).resolve(strict=True)
             need(not self.state.is_relative_to(repo) and not repo.is_relative_to(self.state),'project state overlaps source')
-            reported = Path(local_git(repo,'rev-parse','--show-toplevel').decode('utf-8').strip())
+            head=local_git(repo,'rev-parse','--show-toplevel','HEAD^{commit}','HEAD^{tree}')
+            location,pin,tree=head.decode('utf-8').rstrip('\n').rsplit('\n',2)
+            reported = Path(location)
             need(reported.is_absolute() and reported.samefile(repo),'exact Git root required')
-            pin=gitstr(repo,'rev-parse','HEAD^{commit}');tree=gitstr(repo,'rev-parse',pin+'^{tree}')
             need(not local_git(repo,'status','--porcelain','--untracked-files=all'),
                  'project needs a clean disposable checkout (the isolated Git view ignores global core.autocrlf; configure the disposable copy explicitly if needed)')
             self.state.mkdir(mode=0o700)
@@ -77,8 +78,8 @@ class Project:
             raise
 
     def check_pin(self):
-        need(gitstr(self.repo,'rev-parse','HEAD^{commit}')==self.pin and
-             gitstr(self.repo,'rev-parse',self.pin+'^{tree}')==self.tree,'project baseline no longer matches frozen checkout')
+        need(gitstr(self.repo,'rev-parse','HEAD^{commit}','HEAD^{tree}').splitlines()==[self.pin,self.tree],
+             'project baseline no longer matches frozen checkout')
 
     def event(self,lane,kind,data):
         self.conn.execute('INSERT INTO journal(lane,event,body) VALUES(?,?,?)',(lane,kind,encoded(data)))

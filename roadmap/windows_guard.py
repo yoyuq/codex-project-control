@@ -140,24 +140,55 @@ class GuardFailure(OSError):
 
 
 @contextmanager
-def admission(k):
+def bulk_turn(k,bulk):
+    """Bound the backlog at the slot mutexes without reserving an idle slot."""
+    if not bulk:
+        yield QUEUE_MS
+        return
+    start=time.monotonic()
+    handle=k.CreateMutexW(None,False,'Local\\CPC.NativeVerifier.v1.bulk-turn')
+    if not handle:
+        raise GuardFailure('admission','create_mutex',winerror=c.get_last_error())
+    try:
+        result=k.WaitForSingleObject(handle,QUEUE_MS)
+        if result==258:
+            raise GuardFailure('admission','queue_timeout',limit_ms=QUEUE_MS)
+        if result not in (0,128):
+            raise GuardFailure('admission','wait_failed',winerror=c.get_last_error())
+        try:
+            remaining=QUEUE_MS-int((time.monotonic()-start)*1000)
+            if remaining<=0:
+                raise GuardFailure('admission','queue_timeout',limit_ms=QUEUE_MS)
+            yield remaining
+        finally:
+            if not k.ReleaseMutex(handle):
+                raise GuardFailure('admission','release_mutex',winerror=c.get_last_error())
+    finally:
+        k.CloseHandle(handle)
+
+
+@contextmanager
+def admission(k,*,bulk=False,slots=SLOTS,group='NativeVerifier'):
     handles=[]
     acquired=None
     try:
-        for i in range(SLOTS):
-            handle=k.CreateMutexW(None,False,'Local\\CPC.NativeVerifier.v1.'+str(i))
+        for i in range(slots):
+            handle=k.CreateMutexW(None,False,'Local\\CPC.'+group+'.v1.'+str(i))
             if not handle:
                 raise GuardFailure('admission','create_mutex',winerror=c.get_last_error())
             handles.append(handle)
-        result=k.WaitForMultipleObjects(len(handles),(w.HANDLE*len(handles))(*handles),False,QUEUE_MS)
-        if result==258:
-            raise GuardFailure('admission','queue_timeout',limit_ms=QUEUE_MS)
-        # A dead owner leaves no shared interpreter or profile to reuse.
-        if 128<=result<128+len(handles):
-            result-=128
-        if not 0<=result<len(handles):
-            raise GuardFailure('admission','wait_failed',winerror=c.get_last_error())
-        acquired=handles[result]
+        # At most one large projection ahead of a small interactive request.
+        # Release the turn as soon as admitted, before doing any actual work.
+        with bulk_turn(k,bulk) as budget:
+            result=k.WaitForMultipleObjects(len(handles),(w.HANDLE*len(handles))(*handles),False,budget)
+            if result==258:
+                raise GuardFailure('admission','queue_timeout',limit_ms=QUEUE_MS)
+            # A dead owner leaves no shared interpreter or profile to reuse.
+            if 128<=result<128+len(handles):
+                result-=128
+            if not 0<=result<len(handles):
+                raise GuardFailure('admission','wait_failed',winerror=c.get_last_error())
+            acquired=handles[result]
         yield
     finally:
         try:
@@ -166,6 +197,31 @@ def admission(k):
         finally:
             for h in handles:
                 k.CloseHandle(h)
+
+
+class MemoryStatus(c.Structure):
+    _fields_=[('length',w.DWORD),('load',w.DWORD)]+[(key,c.c_ulonglong) for key in
+              ('physical','available','commit','remaining','virtual','free_virtual','extended')]
+
+
+def host_slots(available,remaining):
+    # Keep room for two native guards and interactive work. Shrinking the
+    # admitted prefix never revokes a model operation already in flight.
+    headroom=min(available,remaining)-512*1024**2
+    return max(2,min(4,headroom//(512*1024**2)))
+
+
+@contextmanager
+def host_capacity():
+    """Bound the aggregate Codex CLI fan-out across independent supervisors."""
+    k,_,_=api()
+    status=MemoryStatus()
+    status.length=c.sizeof(status)
+    k.GlobalMemoryStatusEx.argtypes=[c.POINTER(MemoryStatus)]
+    k.GlobalMemoryStatusEx.restype=w.BOOL
+    slots=host_slots(status.available,status.remaining) if k.GlobalMemoryStatusEx(c.byref(status)) else 2
+    with admission(k,slots=slots,group='ModelWorker'):
+        yield slots
 
 
 def token_guard(k,a,process,sid):
@@ -184,10 +240,25 @@ def token_guard(k,a,process,sid):
         require(c.cast(get(30),c.POINTER(w.DWORD)).contents.value==0,'child token has unexpected capabilities')
     finally:k.CloseHandle(token)
 
-def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
+# With -I -S and python._pth the work directory is not importable here.
+# The trusted prelude blocks before adding the projection to sys.path.
+BOOT_MARK=b'CPC_BOOT_WAIT'
+BOOT_GATE="""import os,sys,runpy
+os.write(2,b'CPC_BOOT_WAIT')
+if os.read(0,1)!=b'1':
+    raise RuntimeError('missing supervisor release')
+"""
+
+
+def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False,bootstrap=False,metrics=None):
     import msvcrt
-    out_r,out_w=os.pipe();err_r,err_w=os.pipe();in_fd=os.open(os.devnull,os.O_RDONLY|os.O_BINARY)
+    out_r,out_w=os.pipe();err_r,err_w=os.pipe()
+    if bootstrap:
+        in_fd,release=os.pipe()
+    else:
+        in_fd,release=os.open(os.devnull,os.O_RDONLY|os.O_BINARY),None
     inherited=[in_fd,out_w,err_w];readers=[out_r,err_r];opened=set(inherited+readers)
+    if bootstrap:opened.add(release)
     ready=threading.Event()
     proc=ProcessInfo();job=None;attrs=None;initialized=False;threads=[];overflow=threading.Event();streams=[bytearray(),bytearray()]
     def close_fd(fd):
@@ -201,6 +272,9 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
                 if len(buffer)+len(data)>CAP:
                     overflow.set();break
                 buffer.extend(data)
+                if bootstrap and buffer is streams[1] and not ready.is_set() and buffer==BOOT_MARK:
+                    buffer.clear()
+                    ready.set()
                 if probe_only and buffer is streams[1] and not ready.is_set():
                     if buffer.replace(b'\r\n',b'\n').startswith(READY):
                         ready.set()
@@ -238,9 +312,7 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
         for fd,buf in zip(readers,streams):
             thread=threading.Thread(target=collect,args=(fd,buf),daemon=True);thread.start();threads.append(thread)
         require(k.ResumeThread(proc.thread)!=0xFFFFFFFF,'isolated child resume refused')
-        # Only the supervisor's fixed probe can signal readiness. Never extend
-        # the oracle deadline based on output from a candidate or its tests.
-        starting=probe_only
+        starting=probe_only or bootstrap
         began=time.monotonic()
         end=began+(STARTUP_SECONDS if starting else timeout)
         why=None
@@ -253,6 +325,13 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
             if starting and ready.is_set():
                 starting=False
                 end=min(now+timeout,began+STARTUP_SECONDS+timeout)
+                if bootstrap:
+                    # Set the irreversible business deadline BEFORE releasing
+                    # trusted code. No candidate output can refresh it.
+                    if metrics is not None:
+                        metrics['startup_ms']=round((now-began)*1000)
+                    require(os.write(release,b'1')==1,'bootstrap release unavailable')
+                    close_fd(release)
             result=k.WaitForSingleObject(proc.process,10)
             if result==0:break
             require(result==258,'isolated process wait failed')
@@ -261,6 +340,8 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
             require(k.WaitForSingleObject(proc.process,5000)==0,'isolated process termination could not be confirmed')
         for t in threads:t.join(3);require(not t.is_alive(),'isolated output could not be reconciled')
         if overflow.is_set():why='output_limit'
+        if bootstrap and starting and not why:
+            raise GuardFailure('oracle.bootstrap','missing_ready')
         code=w.DWORD();require(k.GetExitCodeProcess(proc.process,c.byref(code)),'child exit unavailable')
         # Microsoft documents that failed association attempts are counted too.
         # Close terminated root handles before examining final active count.
@@ -276,6 +357,10 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
             time.sleep(.025)
         require(accounting.active==0 and 1<=accounting.total<=2,
                 'unexpected isolated Job accounting: total=%d active=%d terminated=%d'%(accounting.total,accounting.active,accounting.terminated))
+        if metrics is not None:
+            metrics['cpu_ms']=round((accounting.user+accounting.kernel)/10000)
+            if bootstrap and not starting:
+                metrics['business_ms']=round((time.monotonic()-(end-timeout))*1000)
         return code.value,bytes(streams[0]),bytes(streams[1]),why
     finally:
         if proc.process:
@@ -291,6 +376,61 @@ def run(k,a,sid,argv,cwd,env,timeout,*,probe_only=False):
             try:close_fd(fd)
             except OSError:pass
 
+_runtime_lock=threading.Lock()
+_runtime_snapshot=None
+
+
+def _stdlib(base):
+    """Cache only immutable CPython library bytes in this supervisor process."""
+    import io
+    import importlib.util
+    import marshal
+    import stat
+    import zipfile
+    from .windows_paths import reject_reparse
+    global _runtime_snapshot
+    with _runtime_lock:
+        if _runtime_snapshot is not None and _runtime_snapshot[0]==base:
+            return _runtime_snapshot[1]
+        lib=base/'Lib'
+        reject_reparse(lib)
+        buf=io.BytesIO()
+        skip={'site-packages','__pycache__','test','tests','ensurepip','idlelib','tkinter','turtledemo'}
+        def visit(folder,bundle):
+            # The base and Lib were checked above. Each child is checked once
+            # before descent, without repeatedly walking its parent chain.
+            with os.scandir(folder) as listing:
+                entries=sorted(listing,key=lambda e:e.name)
+            for entry in entries:
+                if entry.name.lower() in skip:
+                    continue
+                attrs=entry.stat(follow_symlinks=False)
+                require(not (getattr(attrs,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                        and not stat.S_ISLNK(attrs.st_mode),'stdlib reparse point')
+                child=Path(entry.path)
+                if stat.S_ISDIR(attrs.st_mode):
+                    visit(child,bundle)
+                elif stat.S_ISREG(attrs.st_mode):
+                    info=zipfile.ZipInfo(child.relative_to(lib).as_posix())
+                    # Python must import encodings before extension modules are available.
+                    data=child.read_bytes()
+                    bundle.writestr(info,data,compress_type=zipfile.ZIP_STORED)
+                    # Build only from the checked interpreter sources. Never
+                    # consume a host __pycache__ or compile the projection here.
+                    if child.suffix=='.py' and (folder==lib or child.relative_to(lib).parts[0]
+                            in {'unittest','collections','json','re','asyncio','importlib','email','urllib'}):
+                        code=compile(data,'<stdlib>/'+info.filename,'exec',dont_inherit=True,optimize=0)
+                        header=importlib.util.MAGIC_NUMBER+(1).to_bytes(4,'little')+importlib.util.source_hash(data)
+                        bundle.writestr(zipfile.ZipInfo(info.filename+'c'),header+marshal.dumps(code))
+                else:
+                    raise ValueError('invalid standard library member')
+        with zipfile.ZipFile(buf,'w') as bundle:
+            visit(lib,bundle)
+            require('encodings/__init__.py' in bundle.namelist(),'stdlib lacks bootstrap codecs')
+        _runtime_snapshot=(base,buf.getvalue())
+        return _runtime_snapshot[1]
+
+
 def runtime_copy(target):
     """Copy only known CPython runtime components; never existing ACLs."""
     from .windows_paths import reject_reparse
@@ -305,10 +445,14 @@ def runtime_copy(target):
         keep=[n for n in names if n not in skipped]
         for n in keep:reject_reparse(Path(path)/n)
         return [n for n in names if n not in keep]
-    for part in ('Lib','DLLs'):
-        p=base/part
-        if p.is_dir():
-            reject_reparse(p);shutil.copytree(p,target/part,ignore=ignore,copy_function=shutil.copyfile)
+    archive='python%d%d.zip'%sys.version_info[:2]
+    (target/archive).write_bytes(_stdlib(base))
+    # Keep each runtime physically independent. Pin the import path to the
+    # projected archive and native extensions, excluding host site-packages.
+    (target/'python._pth').write_text(archive+'\nDLLs\n',encoding='ascii')
+    p=base/'DLLs'
+    reject_reparse(p)
+    shutil.copytree(p,target/'DLLs',ignore=ignore,copy_function=shutil.copyfile)
     return target/'python.exe'
 
 PROBE=r"""
@@ -370,12 +514,16 @@ def check_probe(rc,out,err,why,elapsed):
                            exit=rc,elapsed_ms=round(elapsed*1000))
 
 
-def guarded_oracle(key,state,projection,oracle,repo=None):
+def guarded_oracle(key,state,projection,oracle,repo=None,*,metrics=None):
     started=time.monotonic()
     trace={'stage':'api'}
     try:
         k,a,u=api()
-        with admission(k):
+        with admission(k,bulk=sum(map(len,projection.values()))>=512*1024):
+            if metrics is not None:
+                trace['metrics']=metrics
+                metrics['admitted_ns']=time.time_ns()
+                metrics['queue_ms']=round((time.monotonic()-started)*1000)
             return _isolated(k,a,u,trace,key,state,projection,oracle,repo)
     except GuardFailure:
         raise
@@ -388,6 +536,53 @@ def guarded_oracle(key,state,projection,oracle,repo=None):
         # paths and user data, so only expose their type and numeric codes.
         reason=str(exc) if type(exc) is OSError and len(exc.args)==1 else type(exc).__name__
         raise GuardFailure(trace['stage'],reason,**facts) from exc
+    finally:
+        if metrics is not None:
+            metrics.update(finished_ns=time.time_ns(),stage=trace['stage'],
+                           total_ms=round((time.monotonic()-started)*1000))
+
+
+def local_control(family,host,trace):
+    """Allocate and prove a private loopback endpoint before starting a probe."""
+    prefix='network.'+('ipv6' if family==socket.AF_INET6 else 'ipv4')
+    for attempt in range(3):
+        trace['stage']=prefix+'.socket'
+        listener=socket.socket(family,socket.SOCK_STREAM)
+        ready=False
+        try:
+            if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):
+                listener.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+            trace['stage']=prefix+'.bind'
+            listener.bind((host,0))
+            trace['stage']=prefix+'.listen'
+            listener.listen(1)
+            listener.settimeout(1)
+            address=listener.getsockname()
+            trace['stage']=prefix+'.connect'
+            with socket.socket(family,socket.SOCK_STREAM) as client:
+                client.settimeout(1)
+                client.connect(address)
+                trace['stage']=prefix+'.accept'
+                connection,peer=listener.accept()
+                with connection:
+                    require(peer==client.getsockname() and connection.getsockname()==address,
+                            'unexpected loopback control peer')
+            ready=True
+            return listener
+        except OSError as exc:
+            # Windows can report an unavailable dynamic endpoint as WSAEACCES
+            # or WSAEADDRINUSE. Discard both sockets. No retries once a probe
+            # has started or if we received a connection from a different peer.
+            code=getattr(exc,'winerror',None)
+            if (code not in (10013,10048) or attempt==2 or
+                    trace['stage'].rsplit('.',1)[-1] not in ('bind','listen','connect')):
+                raise
+            if 'metrics' in trace:
+                trace['metrics'].setdefault('endpoint_reallocations',[]).append(
+                    dict(stage=trace['stage'],winerror=code))
+        finally:
+            if not ready:
+                listener.close()
 
 
 def _isolated(k,a,u,trace,key,state,projection,oracle,repo):
@@ -418,7 +613,10 @@ def _isolated(k,a,u,trace,key,state,projection,oracle,repo):
             outside=outer/'outside-canary.txt';outside.write_bytes(b'private fixture')
             probe_dir=root/'probe';probe_dir.mkdir();(probe_dir/'probe.txt').write_bytes(b'expected')
             trace['stage']='runtime.copy'
+            copying=time.monotonic()
             runner=runtime_copy(root/'runtime')
+            if 'metrics' in trace:
+                trace['metrics']['runtime_ms']=round((time.monotonic()-copying)*1000)
             executable=runner
             if key=='oracle.javascript':
                 from .task_capabilities import exe
@@ -437,21 +635,21 @@ def _isolated(k,a,u,trace,key,state,projection,oracle,repo):
             try:
                 for family,host,port in [(socket.AF_INET,'127.0.0.1','CPC_PORT'),(socket.AF_INET6,'::1','CPC_PORT6')]:
                     if family==socket.AF_INET6 and not socket.has_ipv6:continue
-                    listener=socket.socket(family,socket.SOCK_STREAM);listeners.append(listener)
-                    listener.bind((host,0));listener.listen(1);listener.settimeout(1)
+                    listener=local_control(family,host,trace)
+                    listeners.append(listener)
                     env[port]=str(listener.getsockname()[1])
-                    # Positive control: same listener reachable outside AppContainer.
-                    with socket.create_connection((host,int(env[port])),timeout=1):
-                        connection,_=listener.accept();connection.close()
                 trace['stage']='probe.run'
                 started=time.monotonic()
                 rc,out,err,why=run(k,a,sid,[str(runner),'-I','-B','-S',str(probe)],probe_dir,env,PROBE_SECONDS,probe_only=True)
+                if 'metrics' in trace:
+                    trace['metrics']['probe_ms']=round((time.monotonic()-started)*1000)
                 check_probe(rc,out,err,why,time.monotonic()-started)
                 trace['stage']='probe.controls'
-                for listener in listeners:
-                    try:
-                        connection,_=listener.accept();connection.close();raise OSError('isolated probe connected to supervisor listener')
-                    except TimeoutError:pass
+                # The probe has exited. Observe both queues for the full control
+                # interval concurrently, including any delayed connection.
+                import select
+                ready,_,failed=select.select(listeners,[],listeners,1)
+                require(not ready and not failed,'isolated probe connected to supervisor listener')
                 require(all((work/p).read_bytes()==data for p,data in projection.items())
                         and outside.read_bytes()==b'private fixture' and (probe_dir/'probe.txt').read_bytes()==b'expected'
                         and not (probe_dir/'created.txt').exists() and not (temp/'child-ran.txt').exists(),'native probe changed protected fixture or child ran')
@@ -459,11 +657,18 @@ def _isolated(k,a,u,trace,key,state,projection,oracle,repo):
                 env={'SYSTEMROOT':str(system),'LOCALAPPDATA':os.environ['LOCALAPPDATA'],'PATH':str(runner.parent),'TEMP':str(temp),'TMP':str(temp),'CPC_WORK':str(work)}
                 if key=='oracle.python':
                     from .task_capabilities import PYTHON_ORACLE_BOOTSTRAP
-                    argv=[str(executable),'-I','-B','-S','-c',PYTHON_ORACLE_BOOTSTRAP,str(work),str(check)]
+                    argv=[str(executable),'-I','-B','-S','-c',BOOT_GATE+PYTHON_ORACLE_BOOTSTRAP,str(work),str(check)]
                 else:
                     argv=[str(executable),'--preserve-symlinks','--preserve-symlinks-main',str(check)]
                 trace['stage']='oracle.run'
-                rc,out,err,why=run(k,a,sid,argv,work,env,ORACLE_SECONDS)
+                invoked=time.monotonic()
+                rc,out,err,why=run(k,a,sid,argv,work,env,ORACLE_SECONDS,
+                                   bootstrap=key=='oracle.python',metrics=trace.get('metrics'))
+                if why=='startup_timeout':
+                    raise GuardFailure('oracle.bootstrap',why,exit=rc)
+                if 'metrics' in trace:
+                    trace['metrics'].update(oracle_ms=round((time.monotonic()-invoked)*1000),
+                                            exit=rc,reason=why)
                 require(all((work/p).read_bytes()==data for p,data in projection.items()),'native oracle changed frozen projection')
                 trace['stage']='projection.cleanup'
                 return rc,out,err,why

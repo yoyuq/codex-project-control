@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tokenize
+import time
 
 from .contract import Blocked
 from .task import need, plain, rawsha, sha, strict_pairs, wire
@@ -41,11 +42,22 @@ def channel(directory, binding):
         _channel.reset(token)
 
 
+@contextmanager
+def worker_slot(identity):
+    if sys.platform=='win32' and identity.get('provider'):
+        from .windows_guard import host_capacity
+        with host_capacity() as slots:
+            yield slots
+    else:
+        yield None
+
+
 def invoke(identity, action, fields):
     from .task import atomic, read_json
     context = _channel.get()
     if context is None:
-        return _call(identity, action, fields)
+        with worker_slot(identity):
+            return _call(identity, action, fields)
     directory, binding = context
     message = dict(schema='cpc.host-action.v1', action=action, payload=fields, binding=binding)
     key = sha(message)
@@ -65,13 +77,20 @@ def invoke(identity, action, fields):
         need(observed.get('original_action_id')==key,'observation identifies a different action')
         result = observed.get('response') or dict(action_id=key,status=observed.get('status'))
     else:
-        atomic(path, record | dict(state='in_flight'))
-        try:
-            result = _call(identity, action, fields, binding)
-        except Blocked as exc:
-            if exc.code=='worker_invalid_receipt' and hasattr(exc,'diagnostic'):
-                atomic(path, record | dict(state='invalid_receipt', diagnostic=exc.diagnostic))
-            raise
+        queued=time.monotonic()
+        with worker_slot(identity) as capacity:
+            if identity.get('structured'):
+                record.update(host_slots=capacity,queue_ms=round((time.monotonic()-queued)*1000))
+            atomic(path, record | dict(state='in_flight'))
+            try:
+                started=time.time_ns()
+                result = _call(identity, action, fields, binding)
+                if identity.get('structured'):
+                    record.update(started_ns=started,finished_ns=time.time_ns())
+            except Blocked as exc:
+                if exc.code=='worker_invalid_receipt' and hasattr(exc,'diagnostic'):
+                    atomic(path, record | dict(state='invalid_receipt', diagnostic=exc.diagnostic))
+                raise
     need(result.get('action_id')==key,'stale host receipt')
     status = result.get('status','completed')
     if status in ('approval_wait','running','failed'):

@@ -51,6 +51,7 @@ def main(argv=None):
     if not args or args in (["--help"], ["-h"]):
         print("CPC portable workflow\n"
               "  run                             route a brief, resume or verify its delivery\n"
+                "  run --framework-profile FILE    supervised package repair with pinned unittest suites\n"
               "  project                         manage reviewed Python requests and integration\n"
               "  auto / pause / cancel          persistent single Python repair and checked delivery\n"
               "  start / status / resume        supervised host coordination\n"
