@@ -28,7 +28,7 @@
 
 ## 统一需求入口
 
-已获授权的宿主可以直接提交 `cpc run --brief "修复容量边界，fits(5, 5) == True，补回归测试" --accept-local-supervisor`。多项业务修复使用预先配置的 `--team`，总控选择单需求或项目执行，保存状态，核查交付。默认导出补丁。见 [接入、恢复与限制](docs/autonomy/SUPERVISOR.md)。
+已获授权的宿主可以直接提交 `cpc run --brief "修复容量边界，fits(5, 5) == True，补回归测试" --accept-local-supervisor`。多项业务修复使用预先配置的 `--team` 或明确授权的 [Codex 工作者](docs/autonomy/CODEX-WORKERS.md)，总控选择单需求或项目执行，保存状态，核查交付。默认导出补丁。见 [接入、恢复与限制](docs/autonomy/SUPERVISOR.md)。
 
 ## 单需求自主交付
 

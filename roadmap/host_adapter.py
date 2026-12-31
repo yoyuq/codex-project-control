@@ -17,6 +17,9 @@ from .windows_paths import reject_reparse
 def identity(file, repo, state):
     if not file:
         return None
+    if isinstance(file, dict):
+        from .model_worker import validate
+        return validate(file, repo, state)
     path = Path(file)
     reject_reparse(path)
     path = path.resolve(strict=True)
@@ -73,18 +76,22 @@ def invoke(identity, action, fields):
 
 
 def _call(identity, action, fields, binding=None):
-    script = Path(identity['path'])
-    need(rawsha(script.read_bytes()) == identity['digest'], 'trusted host changed; review before continuing')
     payload = dict(schema='cpc.host-action.v1', action=action, payload=fields)
     if binding is not None:
         payload['binding']=binding
     payload['action_id'] = sha(payload)
     from .project_metrics import event
     event('host',action=action,input_bytes=len(wire(payload)))
-    result = subprocess.run([sys.executable, '-I', '-B', str(script)], cwd=script.parent,
-                            input=wire(payload), capture_output=True, timeout=120)
-    need(result.returncode == 0 and len(result.stdout) <= 500000, 'trusted host failed or output exceeded limit')
-    response = json.loads(result.stdout.decode('utf8'), object_pairs_hook=strict_pairs)
+    if identity.get('provider'):
+        from .model_worker import call
+        response = call(identity, action, fields) | dict(action_id=payload['action_id'])
+    else:
+        script = Path(identity['path'])
+        need(rawsha(script.read_bytes()) == identity['digest'], 'trusted host changed; review before continuing')
+        result = subprocess.run([sys.executable, '-I', '-B', str(script)], cwd=script.parent,
+                                input=wire(payload), capture_output=True, timeout=120)
+        need(result.returncode == 0 and len(result.stdout) <= 500000, 'trusted host failed or output exceeded limit')
+        response = json.loads(result.stdout.decode('utf8'), object_pairs_hook=strict_pairs)
     need(isinstance(response, dict) and response.get('action_id') == payload['action_id'],
          'stale host response')
     usage=(response.get('response') or response) if action=='observe' else response

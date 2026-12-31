@@ -1,6 +1,6 @@
 # M4 统一需求入口
 
-已启用 CPC 的宿主将原始需求作为单个参数交给 `cpc run`。用户无需先决定运行哪条交付流程。适用范围沿用现有 Python 局部修复、配套测试和文档编辑契约。只读分析仍由宿主完成。当前没有通用需求生成模型或常驻进程。
+已启用 CPC 的宿主将原始需求作为单个参数交给 `cpc run`。用户无需先决定运行哪条交付流程。适用范围沿用现有 Python 局部修复、配套测试和文档编辑契约。只读分析仍由宿主完成。可按授权选择 [Codex 在线工作者](CODEX-WORKERS.md)，没有常驻进程。
 
 ## 宿主接入
 
@@ -10,7 +10,7 @@
 cpc run --brief "修复 fits 容量边界，fits(5, 5) == True，fits(5, 6) == False，补回归测试" --request-id msg-101 --accept-local-supervisor
 ```
 
-如需多项业务修复，先由操作者在目标仓库外配置可信角色。可以复用同一个目标项目已有的 `project init` 状态目录。总控只读取四个角色的路径及摘要，每个新请求都有独立账本，不会加入旧项目的任务队列。需要共享已有项目历史、定向修改某一代或刷新基线时使用原有 `project` 接口。
+如需多项业务修复，可以使用上述在线模式，或先由操作者在目标仓库外配置可信角色。可以复用同一个目标项目已有的 `project init` 状态目录。总控只读取四个角色的路径及摘要，每个新请求都有独立账本，不会加入旧项目的任务队列。需要共享已有项目历史、定向修改某一代或刷新基线时使用原有 `project` 接口。
 
 ```text
 cpc project init --state ../team --host /trusted/host.py --reviewer /trusted/review.py --examiner /trusted/exam.py --integrator /trusted/integration.py --accept-local-supervisor

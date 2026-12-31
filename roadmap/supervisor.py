@@ -55,6 +55,10 @@ def enroll(args, decision):
     root = Path(path).resolve()
     need(not root.is_relative_to(repo) and not repo.is_relative_to(root), 'separate state required')
     actors = dict.fromkeys(ROLES)
+    if args.codex is not None:
+        from .model_worker import team as codex_team
+        actors = codex_team(args.codex, repo, root)
+        decision = dict(decision, worker_mode='codex')
     if args.team is not None:
         need(bool(args.team), 'empty team directory')
         reject_reparse(args.team)
@@ -64,7 +68,9 @@ def enroll(args, decision):
         need(config['schema'] == project_flow.SCHEMA and config['root'] == str(team)
              and config['repo'] == str(repo), 'foreign team')
         actors = config['actors']
-        need(set(actors) == set(ROLES), 'invalid team')
+        need(set(actors) == set(ROLES) and all(
+            a is None or (isinstance(a, dict) and set(a) == {'path', 'digest'})
+            for a in actors.values()), 'only explicitly configured script roles allowed with --team')
     if decision['route'] == 'project' and not all(actors.values()):
         raise Blocked('missing_team', 'Configure four trusted project roles with project init')
     if decision['route'] == 'single':
@@ -76,7 +82,16 @@ def enroll(args, decision):
 
 def check_actors(binding):
     repo, root = Path(binding['repo']), Path(binding['state'])
-    paths = {role: actor and actor['path'] for role, actor in binding['actors'].items()}
+    actors = binding['actors']
+    need(set(actors) == set(ROLES), 'invalid role set')
+    if binding['decision'].get('worker_mode') == 'codex':
+        from .model_worker import team
+        expected = team(actors['host']['path'], repo, root)
+        roles = ROLES if binding['decision']['route'] == 'project' else ('host', 'reviewer')
+        need(actors == {k: v if k in roles else None for k, v in expected.items()},
+             'Codex binary or role assignment changed')
+        return actors
+    paths = {role: actor and actor['path'] for role, actor in actors.items()}
     for role, path in paths.items():
         need(host_adapter.identity(path, repo, root) == binding['actors'][role],
              'configured role changed: ' + role)
@@ -168,7 +183,7 @@ def run(args):
         root, incoming = enroll(args, decision)
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
     else:
-        need(args.state and not args.apply and all(v is None for v in (args.team, args.request_id, args.repo)),
+        need(args.state and not args.apply and all(v is None for v in (args.team, args.codex, args.request_id, args.repo)),
              'resume/status requires original state and no new routing options')
         reject_reparse(args.state)
         root = Path(args.state).resolve(strict=True)
@@ -219,7 +234,11 @@ def main(argv):
     action.add_argument('--brief')
     action.add_argument('--status', action='store_true')
     action.add_argument('--resume', action='store_true')
-    for key in ('repo', 'state', 'team', 'request-id', 'answer'):
+    providers = parser.add_mutually_exclusive_group()
+    providers.add_argument('--team')
+    providers.add_argument('--codex', metavar='ABSOLUTE_EXE',
+                           help='authorize sending scoped task data to the logged-in Codex CLI')
+    for key in ('repo', 'state', 'request-id', 'answer'):
         parser.add_argument('--' + key)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--accept-local-supervisor', action='store_true')
