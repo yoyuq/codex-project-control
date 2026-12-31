@@ -56,7 +56,21 @@ def fingerprint(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def team(executable, repo, state):
+def object_schema(**properties):
+    return dict(type='object', required=list(properties), properties=properties, additionalProperties=False)
+
+
+STRUCTURED = {
+    'plan': object_schema(selection={'anyOf':[
+        object_schema(path={'type':'string'}, function={'type':'string'}),
+        object_schema(question={'type':'string'})]}),
+    'implement': object_schema(source={'type':'string'}),
+    **{key: object_schema(decision={'type':'string','enum':['accept','block']}, reason={'type':'string'})
+       for key in ('review_plan','review')},
+}
+
+
+def team(executable, repo, state, *, structured=False):
     path = Path(executable)
     need(path.is_absolute(), 'absolute Codex executable required')
     reject_reparse(path)
@@ -65,14 +79,17 @@ def team(executable, repo, state):
          and not path.is_relative_to(repo) and not path.is_relative_to(state),
          'trusted external Codex executable required')
     digest = fingerprint(path)
+    protocol = [STRUCTURED] if structured else []
     return {role: dict(provider=PROVIDER, role=role, path=str(path), binary=digest,
-                       digest=sha([PROVIDER, role, str(path), digest, INSTRUCTIONS, FIELDS]))
+                       digest=sha([PROVIDER, role, str(path), digest, INSTRUCTIONS, FIELDS, *protocol]),
+                       **({'structured':True} if structured else {}))
             for role in ACTIONS}
 
 
 def validate(actor, repo, state):
     need(actor.get('provider') == PROVIDER and actor['role'] in ACTIONS and
-         actor == team(actor['path'], repo, state)[actor['role']], 'Codex identity changed')
+         actor == team(actor['path'], repo, state, structured=actor.get('structured',False))[actor['role']],
+         'Codex identity changed')
     return actor
 
 
@@ -99,7 +116,7 @@ def prompt(role, action, fields):
             '\nInput JSON:\n' + encoded).encode()
 
 
-def parse(action, output, fields):
+def parse(action, output, fields, *, wrapped=False):
     need(len(output) <= 2000000, 'worker stream too large')
     answers = []
     usage = None
@@ -131,6 +148,10 @@ def parse(action, output, fields):
     need(len(answers) == 1 and isinstance(usage, dict), 'missing worker completion')
     answer = json.loads(answers[0], object_pairs_hook=strict_pairs)
     need(type(answer) is dict and len(wire(answer)) < 460000, 'invalid worker reply')
+    if wrapped:
+        need(action=='plan' and set(answer)=={'selection'} and type(answer['selection']) is dict,
+             'invalid selection envelope')
+        answer=answer['selection']
     keys = set(answer)
     if action == 'plan':
         need(keys in ({'path', 'function'}, {'question'}) and all(plain(v, 1000) for v in answer.values()),
@@ -166,6 +187,26 @@ def parse(action, output, fields):
                                 if k in ('input_tokens', 'output_tokens') and type(v) is int and v >= 0})
 
 
+def diagnostic(output, exc):
+    # Only fixed vocabulary and hashes may leave the protocol boundary.
+    known = {'thread.started','turn.started','item.started','item.updated','item.completed',
+             'turn.completed','turn.failed','error'}
+    events=[]
+    for line in output[:2000000].splitlines()[:24]:
+        try:
+            event=json.loads(line)
+            kind=event.get('type') if type(event) is dict else None
+            events.append(kind if isinstance(kind,str) and kind in known else 'unknown')
+        except (ValueError,RecursionError):
+            events.append('malformed')
+    reasons={'invalid worker event order','unexpected worker event','invalid worker usage',
+             'missing worker completion','invalid selection envelope','invalid function selection',
+             'unexpected worker tool activity','invalid review','invalid candidate',
+             'missing or ambiguous final message','duplicate JSON key'}
+    return dict(events=events, size=len(output), sha256=hashlib.sha256(output).hexdigest(),
+                reason=str(exc) if str(exc) in reasons else type(exc).__name__)
+
+
 def call(actor, action, fields):
     role = actor['role']
     if action == 'capabilities':
@@ -180,6 +221,14 @@ def call(actor, action, fields):
            '--web-search', 'disabled', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
            '--effort', 'low', '--json', '-c', 'features.shell_tool=false', '-c', 'features.apps=false', '-']
     with tempfile.TemporaryDirectory(prefix='cpc-role-') as cwd:
+        wrapped=False
+        if actor.get('structured') and action in STRUCTURED:
+            schema=Path(cwd)/'response.json'
+            schema.write_bytes(wire(STRUCTURED[action]))
+            cmd[-1:-1]=['--output-schema',str(schema)]
+            if action=='plan':
+                wrapped=True
+                body=b'Wrap the requested response object inside the single key "selection". '+body
         try:
             proc = subprocess.run(cmd, cwd=cwd, input=body, capture_output=True, timeout=180)
         except subprocess.TimeoutExpired:
@@ -188,6 +237,8 @@ def call(actor, action, fields):
     if proc.returncode:
         raise Blocked('worker_failed', 'Codex execution failed for ' + action)
     try:
-        return parse(action, proc.stdout, fields)
-    except (ValueError, KeyError, TypeError, RecursionError):
-        raise Blocked('worker_invalid_receipt', 'Invalid Codex receipt for ' + action) from None
+        return parse(action, proc.stdout, fields, wrapped=wrapped)
+    except (ValueError, KeyError, TypeError, RecursionError) as exc:
+        failure=Blocked('worker_invalid_receipt', 'Invalid Codex receipt for ' + action)
+        failure.diagnostic=diagnostic(proc.stdout,exc)
+        raise failure from None

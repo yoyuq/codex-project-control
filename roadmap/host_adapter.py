@@ -55,6 +55,8 @@ def invoke(identity, action, fields):
         prior = read_json(path)
         need(all(prior.get(k) == v for k,v in record.items()), 'foreign host operation')
         need(prior['state']!='cancelled','host action cancelled')
+        if prior['state']=='invalid_receipt':
+            raise Blocked('worker_invalid_receipt','Inspect rejected operation '+key)
         if prior['state']=='completed':
             result = prior['response']
             need(result['action_id']==key and sha(result)==prior['digest'], 'changed host receipt')
@@ -64,7 +66,12 @@ def invoke(identity, action, fields):
         result = observed.get('response') or dict(action_id=key,status=observed.get('status'))
     else:
         atomic(path, record | dict(state='in_flight'))
-        result = _call(identity, action, fields, binding)
+        try:
+            result = _call(identity, action, fields, binding)
+        except Blocked as exc:
+            if exc.code=='worker_invalid_receipt' and hasattr(exc,'diagnostic'):
+                atomic(path, record | dict(state='invalid_receipt', diagnostic=exc.diagnostic))
+            raise
     need(result.get('action_id')==key,'stale host receipt')
     status = result.get('status','completed')
     if status in ('approval_wait','running','failed'):

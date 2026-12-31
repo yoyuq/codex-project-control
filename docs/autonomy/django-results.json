@@ -1,0 +1,888 @@
+{
+  "base": "5ac6a8c3758356a00f494dfc1f1398c55a8aa4ce",
+  "campaign": {
+    "calls": {
+      "implement": 13,
+      "plan": 9,
+      "review": 13,
+      "review_plan": 9
+    },
+    "checkout": "32e7f980bc8cfd2ea8939627e843b446c6e95ac4",
+    "host_sha256": "fec77e622ad6f7f56da64dfc0cfc52adc0b5e2d86fe05c70460c2ec1c3d2c330",
+    "individual_methods": [
+      "composite_pk.test_filter.CompositePKFilterTests.test_cannot_cast_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_explicit_subquery",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_and_count_user_by_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_by_pk_in_none",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_case_when",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_exact_subquery",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_gt",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_gte",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_in",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_in_subquery",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_isnull",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_lt",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_pk_lte",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_user_and_contains",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_user_and_exclude_by_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_user_and_order_by_pk_asc",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_comments_by_user_and_order_by_pk_desc",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_exact",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_gt",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_gte",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_in",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_isnull",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_lt",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_lte",
+      "composite_pk.test_filter.CompositePKFilterTests.test_filter_users_by_comments_subquery",
+      "composite_pk.test_filter.CompositePKFilterTests.test_outer_ref_in_filtered_relation",
+      "composite_pk.test_filter.CompositePKFilterTests.test_outer_ref_not_composite_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_outer_ref_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_rhs_combinable",
+      "composite_pk.test_filter.CompositePKFilterTests.test_rhs_pk",
+      "composite_pk.test_filter.CompositePKFilterTests.test_unsupported_rhs",
+      "foreign_object.tests.MultiColumnFKTests.test_batch_create_foreign_object",
+      "foreign_object.tests.MultiColumnFKTests.test_double_nested_query",
+      "foreign_object.tests.MultiColumnFKTests.test_foreign_key_raises_informative_does_not_exist",
+      "foreign_object.tests.MultiColumnFKTests.test_foreign_key_related_query_name",
+      "foreign_object.tests.MultiColumnFKTests.test_forward_in_lookup_filters_correctly",
+      "foreign_object.tests.MultiColumnFKTests.test_get_fails_on_multicolumn_mismatch",
+      "foreign_object.tests.MultiColumnFKTests.test_get_succeeds_on_multicolumn_match",
+      "foreign_object.tests.MultiColumnFKTests.test_inheritance",
+      "foreign_object.tests.MultiColumnFKTests.test_isnull_lookup",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_forward_ignores_invalid_members",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_forward_returns_valid_members",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_on_self_ignores_mismatch_columns",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_on_self_works",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_reverse_ignores_invalid_members",
+      "foreign_object.tests.MultiColumnFKTests.test_m2m_through_reverse_returns_valid_members",
+      "foreign_object.tests.MultiColumnFKTests.test_many_to_many_related_query_name",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_foreignobject_forward",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_foreignobject_hidden_forward",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_foreignobject_null_hidden_forward_skipped",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_foreignobject_reverse",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_related_m2m_forward_works",
+      "foreign_object.tests.MultiColumnFKTests.test_prefetch_related_m2m_reverse_works",
+      "foreign_object.tests.MultiColumnFKTests.test_query_does_not_mutate",
+      "foreign_object.tests.MultiColumnFKTests.test_query_filters_correctly",
+      "foreign_object.tests.MultiColumnFKTests.test_reverse_query_filters_correctly",
+      "foreign_object.tests.MultiColumnFKTests.test_reverse_query_returns_correct_result",
+      "foreign_object.tests.MultiColumnFKTests.test_select_related_foreignkey_forward_works",
+      "foreign_object.tests.MultiColumnFKTests.test_translations",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_indent",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_indent2",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_non_string_input",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_wrap",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_wrap_lazy_string",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_wrap_long_text",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_wrap_preserve_newlines",
+      "template_tests.filter_tests.test_wordwrap.FunctionTests.test_wrap_preserve_whitespace",
+      "template_tests.filter_tests.test_wordwrap.WordwrapTests.test_wordwrap01",
+      "template_tests.filter_tests.test_wordwrap.WordwrapTests.test_wordwrap02",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_add",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_add_dict",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_add_list",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_empty_get_params",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_empty_params",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_multiple",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_non_empty_get_params",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_remove",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_remove_all_params",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_remove_nonexistent",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_replace",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_with_explicit_query_dict",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_with_explicit_query_dict_and_no_request",
+      "template_tests.syntax_tests.test_querystring.QueryStringTagTests.test_querystring_without_request_or_explicit_query_dict"
+    ],
+    "integration_count": 21,
+    "log_sha256": "33059f34e7fbe5a2beae5e86560454ee0dab310fdcc16a32214d6847950f3dd9",
+    "pinned": {
+      "36182": {
+        "base": "d3d9f3a5a4a0864dd626d1fe634c19c3ec9336d4",
+        "brief": "Repair querystring in the template tags. Removing all parameters from a populated QueryDict must return a lone question mark to clear the query. Empty input with no effective parameters still returns an empty string. Preserve repeated values, escaping, encoding and the existing support for empty plain mappings. Consider list-valued parameters including empty lists.",
+        "expected_failures": [
+          "test_querystring_remove_all_params"
+        ],
+        "labels": [
+          "template_tests.syntax_tests.test_querystring"
+        ],
+        "upstream_tests": "92d5b2f389314f12ad3f5c192e9c56a3938b2b32"
+      },
+      "36290": {
+        "base": "9e7cc2b628fe8fd3895986af9b7fc9525034c1b0",
+        "brief": "Repair TupleIn composite key lookup. Discard direct RHS rows containing any None before SQL generation in native and fallback paths. When no valid rows remain, short-circuit without executing a query, including prefetch of a nullable composite foreign key. Keep mixed valid rows, arity checks, expressions and subquery behavior.",
+        "expected_failures": [
+          "test_filter_by_pk_in_none",
+          "test_prefetch_foreignobject_null_hidden_forward_skipped"
+        ],
+        "labels": [
+          "composite_pk.test_filter",
+          "foreign_object.tests.MultiColumnFKTests"
+        ],
+        "upstream_tests": "8ebdd37a0b1755842baae3bd34d388156ad4bf53"
+      },
+      "36341": {
+        "base": "9e7cc2b628fe8fd3895986af9b7fc9525034c1b0",
+        "brief": "Repair wrap in text utilities used by the wordwrap template filter. Preserve blank lines, whitespace-only lines verbatim even beyond width (including tabs), paragraph boundaries and final newline. Keep existing wrapping for nonblank lines and long words.",
+        "expected_failures": [
+          "test_wrap_preserve_newlines",
+          "test_wrap_preserve_whitespace"
+        ],
+        "labels": [
+          "template_tests.filter_tests.test_wordwrap"
+        ],
+        "upstream_tests": "305aa4d0c5507072fa3a1c2f03fba9559329b499"
+      }
+    },
+    "repair_seconds": 1624.69,
+    "repository": "django/django",
+    "results": [
+      {
+        "actions": [
+          "implement",
+          "implement",
+          "plan",
+          "review",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 2,
+        "case": "36182",
+        "iteration": 0,
+        "modules": 883,
+        "patch_sha256": "e56c48065eccbdfca5f3c5aa3558dc2ee2fb0db83cf1049c26fadde43f449a37",
+        "path": "django/template/defaulttags.py",
+        "receipt_sha256": "4a1e9f0a13ef85147eaca590e49181931f6c4400cafe41f716dda886464cb58e",
+        "review_blocks": 1,
+        "seconds": 158.98,
+        "tests": [
+          14
+        ],
+        "tree": "55fdf37b8d8e58f31810bdb0cc7ae5bd0a868f7c",
+        "usage": {
+          "input_tokens": 50708,
+          "output_tokens": 949
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36290",
+        "iteration": 0,
+        "modules": 883,
+        "patch_sha256": "b2ae05434c3cadf4d1003400ffd82ad72310fb4877ec8b446c8ebb76bc87b31c",
+        "path": "django/db/models/fields/tuple_lookups.py",
+        "receipt_sha256": "a6a1ea5e366730efb45b438a14c3e4f6317d75a06aa7153cf4b62af93a07a703",
+        "review_blocks": 0,
+        "seconds": 218.38,
+        "tests": [
+          59,
+          59
+        ],
+        "tree": "72303d5fb83920de25c594b02bba6c40fa825c36",
+        "usage": {
+          "input_tokens": 34572,
+          "output_tokens": 1020
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36341",
+        "iteration": 0,
+        "modules": 883,
+        "patch_sha256": "feb2b88d24bdf380350e91997d9e7a93cca8b07c8da7de1a5270585af6b85e60",
+        "path": "django/utils/text.py",
+        "receipt_sha256": "4b0bd32fb90c79eaa1af914ab8adb62a08b11eb3a39f01bdecab4698f8193af7",
+        "review_blocks": 0,
+        "seconds": 108.34,
+        "tests": [
+          10
+        ],
+        "tree": "f305ed42c847c0e93249e09987a240a4f7fa89fd",
+        "usage": {
+          "input_tokens": 33129,
+          "output_tokens": 354
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "implement",
+          "implement",
+          "plan",
+          "review",
+          "review",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 3,
+        "case": "36182",
+        "iteration": 1,
+        "modules": 883,
+        "patch_sha256": "71b6a05208276126bbd081545b2af2700bb3894aff37902cc6f1c4ec4b26693f",
+        "path": "django/template/defaulttags.py",
+        "receipt_sha256": "6701ad61eee0389d43bff826fef546ff5858956bb2cc4e8e4b84fe519bf06a94",
+        "review_blocks": 2,
+        "seconds": 301.7,
+        "tests": [
+          14
+        ],
+        "tree": "b266293fd36adaaab407727e5d0ba2942c173f73",
+        "usage": {
+          "input_tokens": 68225,
+          "output_tokens": 1325
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36290",
+        "iteration": 1,
+        "modules": 883,
+        "patch_sha256": "cdecb845560db78ec91b9dda038ce6eeaf013e33b54e05e4b7ebe28146288937",
+        "path": "django/db/models/fields/tuple_lookups.py",
+        "receipt_sha256": "a19f333d749bd28b3dde400538469cc36e276b8bfb4e17d4bb9d2c3a60ee6a02",
+        "review_blocks": 0,
+        "seconds": 207.55,
+        "tests": [
+          59,
+          59
+        ],
+        "tree": "3fd532fc4cacde6c9a8fdaa55a6352f33f2b2517",
+        "usage": {
+          "input_tokens": 34947,
+          "output_tokens": 1041
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36341",
+        "iteration": 1,
+        "modules": 883,
+        "patch_sha256": "feb2b88d24bdf380350e91997d9e7a93cca8b07c8da7de1a5270585af6b85e60",
+        "path": "django/utils/text.py",
+        "receipt_sha256": "af5a26122b60a5bcbd1a9c5169d9420371ae939c45acece2136c5dfd52b9e4c0",
+        "review_blocks": 0,
+        "seconds": 163.16,
+        "tests": [
+          10
+        ],
+        "tree": "f305ed42c847c0e93249e09987a240a4f7fa89fd",
+        "usage": {
+          "input_tokens": 32759,
+          "output_tokens": 344
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "implement",
+          "plan",
+          "review",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 2,
+        "case": "36182",
+        "iteration": 2,
+        "modules": 883,
+        "patch_sha256": "c210568c2258cc2197885895b7241116fd3d8dd37c1781fed530a0478c3bf526",
+        "path": "django/template/defaulttags.py",
+        "receipt_sha256": "b454c63bac0173656af46d49be67c776110cf290f1a6add02844b8680e5a06e9",
+        "review_blocks": 1,
+        "seconds": 158.02,
+        "tests": [
+          14
+        ],
+        "tree": "264938c1e699489f90a22625969c0dbb501fb8e7",
+        "usage": {
+          "input_tokens": 51106,
+          "output_tokens": 996
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36290",
+        "iteration": 2,
+        "modules": 883,
+        "patch_sha256": "872d6c7d7f03f2373be3b60ac85d53dbf8085afc27a04ec4919eb31e28961505",
+        "path": "django/db/models/fields/tuple_lookups.py",
+        "receipt_sha256": "8aff9e80ce0f926b9b37122b2fe734a185624909e5655c749eb44d5fb3ca3305",
+        "review_blocks": 0,
+        "seconds": 162.45,
+        "tests": [
+          59,
+          59
+        ],
+        "tree": "f5a5ee4a81dc342adc24877b3e5cf03bab545eac",
+        "usage": {
+          "input_tokens": 34573,
+          "output_tokens": 1018
+        }
+      },
+      {
+        "actions": [
+          "implement",
+          "plan",
+          "review",
+          "review_plan"
+        ],
+        "attempt": 1,
+        "case": "36341",
+        "iteration": 2,
+        "modules": 883,
+        "patch_sha256": "4d399661cfca7ba3ee5310528276d3e22c56b02b73df2cd0d45b7927000bc6e9",
+        "path": "django/utils/text.py",
+        "receipt_sha256": "91ec55affbd41866aea974b7a888a90c4ab1d09dfd2fe027448a7d9239a9684d",
+        "review_blocks": 0,
+        "seconds": 112.56,
+        "tests": [
+          10
+        ],
+        "tree": "6219ec46b7d64271069d27adf649cd0d3929bd1d",
+        "usage": {
+          "input_tokens": 32392,
+          "output_tokens": 372
+        }
+      }
+    ],
+    "seconds": 3650.83,
+    "tokens": {
+      "input_tokens": 372411,
+      "output_tokens": 7419
+    },
+    "trees": [
+      "f66013ee248c8a46a74ea17a042dec78e9c9d8a6",
+      "a8239e56f4abc59d55665bc747975a298484f518",
+      "4855fe521ed22e44e5f358f8694d346df7aed47d"
+    ]
+  },
+  "combined_unique_passed": 258,
+  "linux": {
+    "log_sha256": "55a46201905a9fad10f10a1a6441f0aee9a30711e9d5e359a77890e6b6fcaedd",
+    "passed": [
+      "test_autonomy_project.UnifiedProject.test_real_restart_keeps_existing_jobs",
+      "test_implementation_consumer.Consumer.test_independent_guard_and_full_approved_projection",
+      "test_implementation_consumer.Consumer.test_invalid_guarded_closure_quarantines",
+      "test_implementation_consumer.Consumer.test_large_consumer_uses_guarded_stdin_only_with_explicit_policy",
+      "test_implementation_consumer.Consumer.test_missing_consumer_guard_never_applies_or_retries",
+      "test_implementation_provider.GuardedProvider.test_failed_baseline_never_writes_candidate",
+      "test_implementation_provider.GuardedProvider.test_failed_validation_quarantines_without_rebound",
+      "test_implementation_provider.GuardedProvider.test_guard_and_independent_consumer_rebind",
+      "test_implementation_provider.GuardedProvider.test_large_file_needs_explicit_stdin_and_is_not_echoed",
+      "test_portable_exchange.Portable.test_portable_full_guarded_roundtrip",
+      "test_windows_portability.GitRootAndEolTest.test_symlink_alias_preserves_exact_root",
+      "test_install.InstallTest.test_do_not_follow_dangling_target_symlink",
+      "test_adaptive_task.Adaptive.test_receipt_symlink_rejected_when_host_can_create_it",
+      "test_windows_guard_lifecycle.Lifecycle.test_busy_queue_never_launches_or_leaks",
+      "test_windows_guard_lifecycle.Lifecycle.test_diagnosis_reaches_supervisor",
+      "test_windows_guard_lifecycle.Lifecycle.test_progress_is_not_a_verdict",
+      "test_windows_guard_lifecycle.Lifecycle.test_release_on_failure_and_abandoned_owner",
+      "test_supervisor.Routing.test_contract_counts_behaviors_only",
+      "test_supervisor.Routing.test_fail_closed",
+      "test_model_worker.Roles.test_codex_requires_explicit_selection_and_frozen_roles",
+      "test_model_worker.Roles.test_completed_receipt_replays_and_unknown_never_redispatches",
+      "test_model_worker.Roles.test_exam_requires_fresh_cases_for_every_plan",
+      "test_model_worker.Roles.test_requires_one_ordered_turn_and_metered_final_message",
+      "test_model_worker.Roles.test_review_rejects_injected_metadata_and_tools",
+      "test_model_worker.Roles.test_role_binding_and_binary_change",
+      "test_model_worker.Roles.test_structured_plan_is_bound_to_identity_and_denies_invalid_response_replay",
+      "test_model_worker.Roles.test_worker_timeout_preserves_unknown_operation",
+      "test_model_worker.Roles.test_wrong_role_and_sensitive_context",
+      "test_framework_repair.FrameworkRepair.test_baseline_and_candidate_require_same_oracle_and_collection",
+      "test_framework_repair.FrameworkRepair.test_class_member_contract",
+      "test_framework_repair.FrameworkRepair.test_definition_index_and_untouched_neighbors",
+      "test_framework_repair.FrameworkRepair.test_error_cannot_pass_as_a_known_failure_or_disappear_from_results",
+      "test_framework_repair.FrameworkRepair.test_private_or_oversize_package_is_not_a_selection_fallback",
+      "test_framework_repair.FrameworkRepair.test_refuse_depleted_attempts",
+      "test_framework_repair.FrameworkRepair.test_review_block_and_failed_suite_force_new_attempts"
+    ]
+  },
+  "manifest": {
+    "cpc.py": "81dbd77faa3578780b35e385f24137203bf4d87ba6e0044633d453ed73c38905",
+    "integrations/portable/hosts/mailbox.py": "5b7632a8ab8ee48e9542899fc5a32e56c3f7076d715aeefb586fce3a941d5005",
+    "integrations/portable/install.py": "2472f30422a61c5d49d22181a42a325715d5f9889ba31532fddba38a66ed6642",
+    "integrations/portable/tests/test_install.py": "6911982521e8b07b87ac099184e3e02045fc4bf805b7999f5c06691fcf4a07f1",
+    "pyproject.toml": "e5e5dcbb77845d63b7aaf8e51320a13357b2252e41a94cc36d97558f6ca5393b",
+    "roadmap/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "roadmap/acceptance.py": "aa2cc7560220111d2d7d1739f8d0b6365cd8c5bf730f16911ea8a07cca47feab",
+    "roadmap/autonomy_artifacts.py": "5ea953e14be768292374135042bcc27198b23abd654c1d91d3d55b0382438537",
+    "roadmap/autonomy_bounded.py": "411cda763e4c7efd30af70a7eea422b69ef1c51069a48a7ede1590f2c0266c9d",
+    "roadmap/autonomy_compose.py": "677bb6ec569b02d01437f5dcfca18026a2c2839930c902dbc5656a4f6eee070c",
+    "roadmap/autonomy_host.py": "044365275f2a1344c88c9f064be7260519e18c5414cf9c4a6aa564e3ad55de92",
+    "roadmap/autonomy_interrupt.py": "67eb82964f6ccd37790f01055e2ccce02e30908c174ad4d005125fb5694957c6",
+    "roadmap/autonomy_outbox.py": "07a9c7f7f93a76b2d4023864d49661696e485ddab54a225c36732538d13a2bd0",
+    "roadmap/autonomy_project.py": "c56faf1393aa7f9160e12fece018a684e7a1e8d5e41dba217353fb7da80d09a7",
+    "roadmap/autonomy_project_compose.py": "a18ef766828a3ceb63ce55299c4b09d4b27121cf65adf0887d661f46520ddd22",
+    "roadmap/autonomy_project_interrupt.py": "ecadab5b24214af6e7e8c9e958b17c720cfb910e6809d2ec52157a2059e2b5d4",
+    "roadmap/autonomy_reexamine.py": "6e1e7aea8fa9c54b83f42dbb08e41af686ef4b892cc880c4183e3d6cb534ad55",
+    "roadmap/autonomy_run.py": "9171b763c9d631951bcf9afd0a456276935071b5b4bbd81b2d9fa96dba0d6366",
+    "roadmap/autonomy_selective.py": "03845887565386bacfb286c9fbe85e50b78f537882436c68d7ad18db5c41feb6",
+    "roadmap/autonomy_start.py": "0c52c67aae655dcdab12405cc1ea515ef54dc9925f19ebfaf9b49c33ccac0938",
+    "roadmap/autonomy_tick.py": "3c0914ea90311beb1d6a2f561440542385b8c5e4e1a7abb7e579d91d79873283",
+    "roadmap/change_set.py": "26b428444b29449eef79dfabaee756ddc45590932c8d79b04b46645f0090f235",
+    "roadmap/contract.py": "199288bbdb798732065e2e4f46ccd2696712c9e0f3b903cb79076852b1baaff9",
+    "roadmap/control.py": "c86f0ae412020e929101343591acaf0f3b2fe642f6ca695c9749f64cc6688036",
+    "roadmap/coordinator.py": "a938a81ed36b310324eaed9b1fb760833923c6d1d301ccee229b6997a0acc3d3",
+    "roadmap/cpc_run.py": "922fad69f34793e51c9c9a6957928536c3cd6e40077bc5be19a961a422cfbaf1",
+    "roadmap/delivery.py": "9ff3384eb7ac0240ffbee3b91adf89de750cb99eaf236f269f0e500806630ded",
+    "roadmap/dot_handoff.py": "2a95377ec65338dd9ac59a3c0b4e80f30728c8d3a5d1aa4091a0791fa77ac63b",
+    "roadmap/feature_autoplan.py": "075abf19db58dc48c83b663f13694b58ffa63468aa82b78eedf1c7719f3b13d3",
+    "roadmap/feature_execute.py": "8250dbee98188684e920e3ffc1b35fa0c8cb6d3765d83924d299bff893b6071c",
+    "roadmap/feature_plan.py": "1038b24d87202eb3f24d4616b4c8b8223170440459e7e965a1bdcd2364b6f6b3",
+    "roadmap/feature_scheduler.py": "371bdebc07565a61c636c8e36b0e7dc3467d5f3e7c16619fdf9d276fa46030ab",
+    "roadmap/feature_snapshot.py": "219d0423bc48793ee0bab083356fb85c8a84ecdf83e8c555f1545a93859ab768",
+    "roadmap/feature_worker.py": "4cb9599585a7cc3047ad6feacdf5c857189ad40fcf62a98efdf2e08da0d84574",
+    "roadmap/framework_repair.py": "12c001607a0715b7b7ffbca208d516a1b7fcee3269a284c30a8a13f3a847aaec",
+    "roadmap/host_adapter.py": "dc771945f5fabbab24a95a6d56e56790bdd75a1533396e1c721c96bf25ec6779",
+    "roadmap/impact.py": "1a18cc45e0e44bba454c168ff5f10ab2b03956ae480a36aa2331e6f04fd48e94",
+    "roadmap/implementation_consumer.py": "b47c9d01bdbdee85f7520a2137ed302da709f156b4049a3f60460e6b2c74cc7a",
+    "roadmap/implementation_handoff.py": "74a702961042aa7d8941fc29f951c1f6ad527f3163772b72a01a377204baeaff",
+    "roadmap/implementation_provider.py": "d7411a84988a99b5378ab56886adec6f394032601c468b12803a5c1f1cd1b58e",
+    "roadmap/knowledge.py": "325f6b37fd10c2bf48e2d136e25c8dd24c121f8c056f118ca755df8eb48d5e35",
+    "roadmap/knowledge_adapter.py": "16aa3b18d1fb4f941d69e397546fac98214695a0347ea5e76fed4ae7d33ba9c8",
+    "roadmap/knowledge_diagram.py": "f31b1882419378ba5a1f869ba4622584b9f8cc76f627bca3cfdf307d11314161",
+    "roadmap/knowledge_evidence.py": "5c30dfa569275d22699bafc6d0925ed3750b8533495ff4d8253fee933961447a",
+    "roadmap/linux_release.py": "a40590c571ed489ff02ac7c0ce36bac6725a0fd3527b6442bd7ae34d96f27c66",
+    "roadmap/model_worker.py": "006bbe5203b945761d443c463d91bc558955f911ccdae216f3e79d6ee9c5403a",
+    "roadmap/obligations.py": "d51e59577acfdacad6d55e380a2e3dd96e47b4f78d1cb43c3302eed3e35d7700",
+    "roadmap/organization_artifacts.py": "5713df2a366eca7d22e7b60060a18a053613a427238300b87d1a229e5b703365",
+    "roadmap/organization_declarations.py": "0f4d349560b2ba93e92fa35921e4c88215579ea46bf302bd46472a282aa7e539",
+    "roadmap/organization_dynamic.py": "c3355af05d52d0289c44a64d58430741d801a9f45f148d317ef81ced5a1bb9fa",
+    "roadmap/organization_entrypoint_context.py": "a5265c46c5adf208c0083b8798d814e02f0037b410d7148958c3dc5462587e1e",
+    "roadmap/organization_entrypoint_factory.py": "42ed7eb0baef2b19ab39ea550b960079263e5044650eaa24f85eafe3def1ba8e",
+    "roadmap/organization_entrypoint_fields.py": "51392e2951bb274cb255be43a9a86756f2cef42c8ce7cc475ead8a16f0fdbee4",
+    "roadmap/organization_entrypoint_flow.py": "ba94790e6f9ab4174bbab4bcf4b98b2e885ef25ba1d7d745a7d4df9fdf4876b0",
+    "roadmap/organization_entrypoint_selector.py": "afaf9f890e668b23b0f9ae7f8421f35431a4a12204fbfdd0834afc32a585161c",
+    "roadmap/organization_entrypoint_specialization.py": "01613bf0c3c2e6477e724970f6267f6df54d81ea417ab33f41af756a270b00ba",
+    "roadmap/organization_entrypoints.py": "60adf6d7277743a345a0d6e3a694ca1c2b0ddf96d7690cef250ee03eec9cd886",
+    "roadmap/organization_metadata_provenance.py": "bc482d9f2b022f434379f3c8ed8d30cb9992ca91e79366740b3520fa8dc414ad",
+    "roadmap/organization_packaging.py": "b0536bc89ea4bdd48f56bed86b6ebe4e943435123c82ed91b092e3e997e00edb",
+    "roadmap/organize.py": "789c9578908c16d8ed0bc7aacadf7e1c05e9d41067eb5f5d1325d8a157e586f5",
+    "roadmap/portable_cli.py": "70b81cb2415da5994606c5f1881554a24c684c314a71efbae42a54a34b116b13",
+    "roadmap/portable_exchange.py": "a7c7bf7da7e835571cb8b50f65f414ded7ce57ce7a6ebf5d5781067d4920c884",
+    "roadmap/portable_paradigm.py": "8aa40b105c7e749526e708e6f25f078a09ab2064014dcd1835cb15f53dad9210",
+    "roadmap/project_contract.py": "0c963de140a793a61b42a7c924aa8b5def8186eb273d64ab17aaeccc81d7a313",
+    "roadmap/project_flow.py": "9d88339b14bc9419380813ff34beea146fb31996a471806bcfa60c1c9a704a1e",
+    "roadmap/project_metrics.py": "42aa9e075020c5510ca172772e3fb88efecbaecb9b6a574d4c83763f4a5af102",
+    "roadmap/rc55.py": "9f8a685c2bca87c669d668081589875031f5a7d78df9437111d7933e0acd2b74",
+    "roadmap/rc56.py": "005b7dac1936d3f4f43b1ab6e74ddc0182a16b51c857136877b839bad5ee8f6f",
+    "roadmap/rc56_watch.py": "3855537f2a4f92d8d97cb9be94868cc85e1e46cf6df82c1996fdaf41769b3301",
+    "roadmap/rc57.py": "3ff7498c097b33256516ba3b7fd5e74f8c785f45cb1c29662ae1b3582b8723cf",
+    "roadmap/rc58.py": "68d28dbe84604cefab8e47da851b0f6455ad1de002854657c00f0bcacece0f84",
+    "roadmap/rc59.py": "b4c2362bd910205af34c7a2cc538292d4e0d5a4b9dafcb19063fc46d30125a52",
+    "roadmap/rc60.py": "953116bd40fd70a811814c5b1337dabbed3a40503ccf6aa816322ca17d65a3a9",
+    "roadmap/rc61.py": "f961514ad3575a6e688b7f936ce61113e864b0615baf4609043e6bbe81f2508f",
+    "roadmap/rc61_engineering.py": "a2288809ede195c5e59b7fe239f0484ccaab841a86da6f34801e608755c7f28a",
+    "roadmap/rc61_multirepo.py": "63dab359dc3fd6275f2042f942c5bdcea61d75f78b593c598796bb2000becf5c",
+    "roadmap/reexamination_evidence.py": "e86256cff29976d85eef13812bbd652c57b644fce4c9f3476f7f0ca7fe181dc2",
+    "roadmap/request_spec.py": "68abc6ec4347a8699f7df4f5d1bc708b351a710bc93b928794656158a2a7780a",
+    "roadmap/requirement_intake.py": "5cb458565a4e581cc4325f73f81b353a78d37373e4039a95440b4b804435399d",
+    "roadmap/requirement_revision.py": "f998ced06fbf218c84316f0b522502f7be20df90c0d45b7299d5812fa988a3c4",
+    "roadmap/runtime_guard.py": "c5ed78db342667431302b7facdf85d8f1210aea7cbe33bfea3e0d91cfc0f2b11",
+    "roadmap/scheduling.py": "c9c227faf4e5b248d1890e907dc16eefb339cedf2e1b6c292f1ed0051e8b0438",
+    "roadmap/scoped_host.py": "1b87fbeeb45ee4d640fbff78d9b3d2de15481e01e9c9c4ab4ff40e8334cea3bd",
+    "roadmap/semantic_plan.py": "5923beed5b02c937ce25a82ffd7c390f4d658940ce71421787bedc4f4aeb41ad",
+    "roadmap/single.py": "1020fe90451033fc4d78dc218355e5bbe948f0184199629a9872066620816a67",
+    "roadmap/supervisor.py": "dc2f72ad95201a8cf69f9601dbd51fbc40adffc11714bda0990651a72ae491cb",
+    "roadmap/task.py": "0ab54119fc9a931b6d59d9359ad31515eac5e842963d7b1497318a02d8467740",
+    "roadmap/task_capabilities.py": "cdb01bfcd344558c79b0db6799cd3e0be46504a9865d45515328c2ae728a47e1",
+    "roadmap/test_adapter.py": "0f6b0647eebca71b776a77944d2959a578cbf7fc006bd0952d27995f245b8ae0",
+    "roadmap/test_matrix.py": "52976592abcb1d30d915280865b21538ddbc75456ed00e1da14b57805f670dfa",
+    "roadmap/wide_scan.py": "2d5558294f9ef68dc8691906a43efe234add824e20c6802ebfbcff30892dcf29",
+    "roadmap/windows_guard.py": "cdc8564185be3465d5570818c7665d00b898b18614ab62280efd3def87dd0932",
+    "roadmap/windows_paths.py": "f3dbad13144f8b87c51128790838b33385ea5a6193014a0192ae9a78cd3e76cb",
+    "roadmap/workspace_delivery.py": "ac86dcc80cd0da3df8c007bfdafba86e394f5b70b126aded41c5d6b69ac06871",
+    "tests/benchmark_project.py": "5b8c5b2e784234e8160169a812eacdbe7a2716c3aa814cbb0fca07204d182797",
+    "tests/packaging_root_cli_probe.py": "aed9a19547dad6e06f2809759079f1e98b256d03d625e638c27416158b01124a",
+    "tests/run_checkpoint.py": "4975efb7ad26d01c8264b9bf4c03f1e7ccdf9c5835abd29f1419345c0d9b2682",
+    "tests/stress_windows_guard.py": "c3624314025ac9d61e2fb54b8a2ccb67cb6a55421759230629ae2fb831e5e371",
+    "tests/test_adaptive_task.py": "a964fce802a0597068b7c4daba7d135e4142a14392b7114c37f71067ff13c871",
+    "tests/test_autonomy_bounded.py": "d93d0ec13130130d6e7da09c58178d7a112fdb0f0f351228aef49ec5b6a80d7e",
+    "tests/test_autonomy_compose.py": "564c3633a474dbe428f4580d38a3ffaaf13e413e4d770ac23e8101d1e99cbd96",
+    "tests/test_autonomy_host.py": "f088c8acc7d579287dba239ccdb5c57c178ed8aee309f2b4e3234ab76835666e",
+    "tests/test_autonomy_outbox.py": "7e0a1d10d5e7084a658a0b583e7b076f1e1eeb8649abc90316620b795d7cc60c",
+    "tests/test_autonomy_planner_blocked.py": "93636090ea7b9634ad8ca40584fabb625a0dce6747811e300bc539d5f431aad4",
+    "tests/test_autonomy_project.py": "ebad6678b31e3a07100bc1a7f675ea389052dee007ae8fe6db8a657e067f104b",
+    "tests/test_autonomy_project_compose.py": "041d8cee7a06c073482fdbe62a17a4817baa7f1e5782b20231429901525f1b2b",
+    "tests/test_autonomy_project_interrupt.py": "0f7c97ba50c4bcb086af0f33dfa4d7ed93922b69c100ba6c23bd5389e74348a9",
+    "tests/test_autonomy_reexamination.py": "01e6f1191df690d5f84aec57c0904aa0132225d189558983d73c406e80468e89",
+    "tests/test_autonomy_selective.py": "f31735793cc855f41f74aea8d61382e521ffe76b4e8492f4fe2065b801178c7d",
+    "tests/test_content_adaptation.py": "31ad338f40f509d1d063ec89ed12bcea44da26b45227400fec31463a80b25856",
+    "tests/test_coordinator_rules.py": "35a70afdffd041c4cdb1227676c2a8e663849fbd00389ba3776ebe33add04fc1",
+    "tests/test_coordinator_status.py": "769008c63219654a2e26b575ff7fe708bc0e901c4c1319fd9e747504163f08f1",
+    "tests/test_framework_repair.py": "74e9c314dc46a7004e6925d21ebb820997ba37a7627b6cda5689625dfc36d34d",
+    "tests/test_implementation_consumer.py": "ff4964c1a3f761673e2356b2ec90fab73d398af36aac0109b449d20795d970a7",
+    "tests/test_implementation_handoff.py": "d92551864186b76f40a5c0a93f6943c71c988491878b9a5a3177b9af3d36c927",
+    "tests/test_implementation_provider.py": "1d88398401e6728d09caef518831bc4c01c12282249b93daf0f298d603ee9b4a",
+    "tests/test_intake_batch.py": "66b7ef7d6ed7bba394a57a22a2714de22e3ce3571e9b14335382b650046467d5",
+    "tests/test_m1_gate.py": "266642dea0887c24cdc55c009e99d94cf185b0a8907ded5c001ce3c808094591",
+    "tests/test_managed_project.py": "fa1658d9c0820761a960086ef1c3b2888e7b3dba696221465aeceb6208f4ae1f",
+    "tests/test_model_worker.py": "387693769ab4ab5b4a228aa967abfb3b1c3530eee6a43560d4381bff08f66e21",
+    "tests/test_native_windows_candidate.py": "8f02adea7a3e3b992bbdbe62baab92ca8bf65edc6e2a7bc1075ae6a80cf12bd6",
+    "tests/test_obligations.py": "445af95586d3ef9dbab4fec01a6249db1c04e9ff4b71a77ff03ae106fe4e02a1",
+    "tests/test_organization_dynamic.py": "239f8fc36437d92bee87bc9609e3a92f9ce97bb13cce19bc975e741d08dd97b2",
+    "tests/test_organization_entrypoint_fields.py": "2a67cd76b688f50d3f49f3787a27e1a3baa8b0021eaec1b13e5f2eaca3619874",
+    "tests/test_organization_entrypoint_flow.py": "45c0f31f115d3460dc9e483f353a4a129e680c83da18bf4f0b6bc9a405112d04",
+    "tests/test_organization_entrypoints.py": "37e6774d2191cfc4de9832c02f1944ec8b2aace7c676ce8601ce241194d8c265",
+    "tests/test_portable_exchange.py": "e4607f72b340a83485b34b5a87bbf530436eae7a2f52f116eeec76f98a28b845",
+    "tests/test_portable_paradigm.py": "a85e41caa2084f6c1b52d9fff741d2ea73f86a6d488075e67ff2bc6ce7581fc6",
+    "tests/test_project_contract.py": "4ea54e3d47156a804c8c5e0d1a8deeba7f426bc0c1d3298fd6f556a1d1a88191",
+    "tests/test_requirement_intake.py": "1e34c4541710ff8e36894ddea531eadca7e4a8459516becb05def05241f5d728",
+    "tests/test_requirement_revision.py": "8b5a8a3ad3391565a3b4fa4b6f0d47cbd58c8aeea40176dbe64727c57c2e9c0c",
+    "tests/test_scheduling.py": "5c8229bf9750b645fa5e7d5327411b885c761931bb4a525abc1e7d4356af3a94",
+    "tests/test_single_delivery.py": "84827526af88d5a4a184b70c328e261b7997e816098c06bd8b0214ad395fdf4f",
+    "tests/test_single_policy.py": "4d2ff0bf26dcb0801852b30d0ebe9e1b29590f12bccb2e97855fe56271fc0638",
+    "tests/test_supervisor.py": "49355bab490c85197a5cce218ef96e1dff44e7ff7f30cf6e597d243a71e0448e",
+    "tests/test_windows_guard_lifecycle.py": "102c4d01a37fb7eab643e8f56106efdafb929c1e7e2ca35161cf7accce2ea295",
+    "tests/test_windows_portability.py": "ac14a31295d01259f935515ca25d5da230e3946ed20ab6c59c0e9f69cec163f4",
+    "tests/test_workspace_delivery.py": "01d67170be37665ed0a1959fa2b5fee41c73618f8b1e8c47fc0118f504767471",
+    "tests/verify_codex.py": "377f073f7a3d1e548d4bc9e0eedbe66a7900256812cce6926a269a0cd8572a46",
+    "tests/verify_django.py": "8f39a9ff8801db3a40e19b9faa3344ea5eb502a881de46e2cfd545d0e86e0329"
+  },
+  "windows": {
+    "failed_modules": [],
+    "modules": {
+      "test_adaptive_task": {
+        "log_sha256": "5708b8ecc70663a38ef67c9b4875402e7cda59fda146737226478c7e89961a00",
+        "ok": true,
+        "seconds": 375.7,
+        "skip": [
+          "test_receipt_symlink_rejected_when_host_can_create_it"
+        ],
+        "total": 18
+      },
+      "test_autonomy_bounded": {
+        "log_sha256": "0bd2a0a196bd0ae45bddb2bb41c7030c309602b7c77428905de1cac3b970e59b",
+        "ok": true,
+        "seconds": 160.11,
+        "skip": [],
+        "total": 8
+      },
+      "test_autonomy_compose": {
+        "log_sha256": "af824a518fd34968b7179cdb8030ec7e236c8662f208c77864714542404e76d3",
+        "ok": true,
+        "seconds": 95.59,
+        "skip": [],
+        "total": 6
+      },
+      "test_autonomy_host": {
+        "log_sha256": "cccf07866805f035337f8884bf6a403dd0f1d053b3fde042a347c94d20ec1780",
+        "ok": true,
+        "seconds": 439.25,
+        "skip": [],
+        "total": 13
+      },
+      "test_autonomy_outbox": {
+        "log_sha256": "1417eea1595e4bfe6d10d809dd429fa88cca8b57581b845ed610f9e1d16ae713",
+        "ok": true,
+        "seconds": 0.94,
+        "skip": [],
+        "total": 1
+      },
+      "test_autonomy_planner_blocked": {
+        "log_sha256": "83a4b231f0a8be95c6e41252ea7f876fe04e11b4cf95c43f1fef18fd05e70cca",
+        "ok": true,
+        "seconds": 7.64,
+        "skip": [],
+        "total": 4
+      },
+      "test_autonomy_project": {
+        "log_sha256": "b4abe9885e969c7c3987ae3f22e73c2fa018360f550d9190ae218fa742d19ac3",
+        "ok": true,
+        "seconds": 112.77,
+        "skip": [
+          "test_real_restart_keeps_existing_jobs"
+        ],
+        "total": 6
+      },
+      "test_autonomy_project_compose": {
+        "log_sha256": "d7a87474cb2947e253071da45387df743ed7e69e0cd9b141f45aeb2c3260d093",
+        "ok": true,
+        "seconds": 208.5,
+        "skip": [],
+        "total": 2
+      },
+      "test_autonomy_project_interrupt": {
+        "log_sha256": "ee5a8b284bb7409779c020cb1cc543d57c2ba85d36e2b1641ee6c15c153c6f57",
+        "ok": true,
+        "seconds": 386.3,
+        "skip": [],
+        "total": 11
+      },
+      "test_autonomy_reexamination": {
+        "log_sha256": "5223d68c8e6bc64d4819c03aedea4ede71d672615bbaf80d7d93f2177b3ba880",
+        "ok": true,
+        "seconds": 857.45,
+        "skip": [],
+        "total": 19
+      },
+      "test_autonomy_selective": {
+        "log_sha256": "de4623d7722f88f7d3bea682570dd347770959c8d6c7efa5319de6431a460cc5",
+        "ok": true,
+        "seconds": 145.48,
+        "skip": [],
+        "total": 3
+      },
+      "test_content_adaptation": {
+        "log_sha256": "29b487e6e10b1d4fb6c70f1dfac51ef01fce8e71c4dda0fbfce5913c67eeca07",
+        "ok": true,
+        "seconds": 327.81,
+        "skip": [],
+        "total": 11
+      },
+      "test_coordinator_rules": {
+        "log_sha256": "83b37bcc309d5c285820090a1a5443a373f624b7fd6051cc84ae7b583225c5c5",
+        "ok": true,
+        "seconds": 0.64,
+        "skip": [],
+        "total": 4
+      },
+      "test_coordinator_status": {
+        "log_sha256": "f339238188c7eeba0c7f4bd720270742a27703cdb67531de6218a79c519b0fb3",
+        "ok": true,
+        "seconds": 171.06,
+        "skip": [],
+        "total": 10
+      },
+      "test_framework_repair": {
+        "log_sha256": "1a9bf9cf833f09195f61fe3f9e32e4c264f3ac2acbaa7aafc2de2a06ae1fe365",
+        "ok": true,
+        "seconds": 1.41,
+        "skip": [],
+        "total": 7
+      },
+      "test_implementation_consumer": {
+        "log_sha256": "97453f80c0521bf754990e8d10450bbbf4750d44ed98b8af92bb214928cb3b41",
+        "ok": true,
+        "seconds": 13.03,
+        "skip": [
+          "test_independent_guard_and_full_approved_projection",
+          "test_invalid_guarded_closure_quarantines",
+          "test_large_consumer_uses_guarded_stdin_only_with_explicit_policy",
+          "test_missing_consumer_guard_never_applies_or_retries"
+        ],
+        "total": 4
+      },
+      "test_implementation_handoff": {
+        "log_sha256": "f17d8ff3824892f1832171f4663e340907ffac79c397044141328f76387cfc6a",
+        "ok": true,
+        "seconds": 59.75,
+        "skip": [],
+        "total": 3
+      },
+      "test_implementation_provider": {
+        "log_sha256": "d24221c7944f27e15240bf0287d7b18f11d1e4f740bc3414addad71ac94aa6a3",
+        "ok": true,
+        "seconds": 39.34,
+        "skip": [
+          "test_failed_baseline_never_writes_candidate",
+          "test_failed_validation_quarantines_without_rebound",
+          "test_guard_and_independent_consumer_rebind",
+          "test_large_file_needs_explicit_stdin_and_is_not_echoed"
+        ],
+        "total": 6
+      },
+      "test_install": {
+        "log_sha256": "b2b9ab612997519e3d0ecd0e1db0e1ba4b46d402d2ff1a4a23437ed798c6ad1f",
+        "ok": true,
+        "seconds": 16.84,
+        "skip": [
+          "test_do_not_follow_dangling_target_symlink"
+        ],
+        "total": 11
+      },
+      "test_intake_batch": {
+        "log_sha256": "c1cc2e2af56db00c913ad3c903608a44ae75dbc4bc0f65bb197b19d3561560cb",
+        "ok": true,
+        "seconds": 1.0,
+        "skip": [],
+        "total": 1
+      },
+      "test_m1_gate": {
+        "log_sha256": "1efc20392a3b8c579c6b20db4f5cc4bd0a151a5437a81867489e9e4c25cce74e",
+        "ok": true,
+        "seconds": 146.8,
+        "skip": [],
+        "total": 4
+      },
+      "test_managed_project": {
+        "log_sha256": "7deaaaefca221b718f2676aa261ca9aec62653c7190b7bb1281294afba94a596",
+        "ok": true,
+        "seconds": 1335.91,
+        "skip": [],
+        "total": 6
+      },
+      "test_model_worker": {
+        "log_sha256": "8dc596176b92c3ba99f0d8c7c33d3543ba2f22af9855c3b09175ee7d7e5444df",
+        "ok": true,
+        "seconds": 1.33,
+        "skip": [],
+        "total": 9
+      },
+      "test_native_windows_candidate": {
+        "log_sha256": "960c1b1bb486592e6a61340f4b717ec407df32272ee358a3d2416397bad63edf",
+        "ok": true,
+        "seconds": 147.39,
+        "skip": [],
+        "total": 7
+      },
+      "test_obligations": {
+        "log_sha256": "51cba9d0036ab1c0249b313c86f3ded16db0d9538c206dcc90e18aa1462c62de",
+        "ok": true,
+        "seconds": 304.14,
+        "skip": [],
+        "total": 7
+      },
+      "test_organization_dynamic": {
+        "log_sha256": "cb6a9745da1b216b49580adb33b8641afeaa29dddcaddabe183cad95c7cd8a0e",
+        "ok": true,
+        "seconds": 68.8,
+        "skip": [],
+        "total": 8
+      },
+      "test_organization_entrypoint_fields": {
+        "log_sha256": "322e27bc784bf9ab9d7449ffa01d6ef27c03335f9376f81f1381ed99b7bd5034",
+        "ok": true,
+        "seconds": 40.7,
+        "skip": [],
+        "total": 5
+      },
+      "test_organization_entrypoint_flow": {
+        "log_sha256": "282a234a2df9e4725fa6d999d7449ed4fe6d0dd1d5d38da106e14d86d6b19da3",
+        "ok": true,
+        "seconds": 28.83,
+        "skip": [],
+        "total": 4
+      },
+      "test_organization_entrypoints": {
+        "log_sha256": "592eeeb75105cf484a94207c3f52839e2c8606e109a5ec3338322a230d2d23e3",
+        "ok": true,
+        "seconds": 94.03,
+        "skip": [],
+        "total": 9
+      },
+      "test_portable_exchange": {
+        "log_sha256": "0606c10f3216103b6e8d52365114297e731a23dddfb8b496f6d116d7e58dfcc1",
+        "ok": true,
+        "seconds": 29.69,
+        "skip": [
+          "test_portable_full_guarded_roundtrip"
+        ],
+        "total": 2
+      },
+      "test_portable_paradigm": {
+        "log_sha256": "9b965e75bfb2e1fbdcc3c45c83f0f830cdfcf2392f8db7e0244e347a30639c31",
+        "ok": true,
+        "seconds": 24.86,
+        "skip": [],
+        "total": 2
+      },
+      "test_project_contract": {
+        "log_sha256": "ba27cf645fb4e08008928c1e40cde56caa3db71b8410b2ee1a54b193d1d8b1af",
+        "ok": true,
+        "seconds": 13.69,
+        "skip": [],
+        "total": 3
+      },
+      "test_requirement_intake": {
+        "log_sha256": "ab436a63cd34adb504c7b6b32e9153ea01fd503c16318e35db0c1154ca423cc5",
+        "ok": true,
+        "seconds": 39.06,
+        "skip": [],
+        "total": 4
+      },
+      "test_requirement_revision": {
+        "log_sha256": "5d14c752424ee60815e8285897a8ebb7e676d5e4a83ceb43aa1cc14e01d87514",
+        "ok": true,
+        "seconds": 37.89,
+        "skip": [],
+        "total": 3
+      },
+      "test_scheduling": {
+        "log_sha256": "98527fa04975d49966f0420f31ea61262e288114af15ad02ed9ceae260e281c1",
+        "ok": true,
+        "seconds": 10.09,
+        "skip": [],
+        "total": 4
+      },
+      "test_single_delivery": {
+        "log_sha256": "872aca5cb6cf94b955f03254eb355a0e0a62791921b75b8f54e1d88378c9d8d4",
+        "ok": true,
+        "seconds": 337.61,
+        "skip": [],
+        "total": 5
+      },
+      "test_single_policy": {
+        "log_sha256": "ccdbb7104ad638f79e7ff2ae65678348d9d8e8a1eb79b0080b18163396d7c5b6",
+        "ok": true,
+        "seconds": 1.38,
+        "skip": [],
+        "total": 3
+      },
+      "test_supervisor": {
+        "log_sha256": "0cafb6d6bf09ae561de8ad13baff7ed9d7660cf218aa22cb816e71e7b1a5f504",
+        "ok": true,
+        "seconds": 252.01,
+        "skip": [],
+        "total": 6
+      },
+      "test_windows_guard_lifecycle": {
+        "log_sha256": "050dc9b22a47dde6a7ec3047ccfcb21275b920bf09412f09699a0e3b2ed35d13",
+        "ok": true,
+        "seconds": 55.41,
+        "skip": [],
+        "total": 7
+      },
+      "test_windows_portability": {
+        "log_sha256": "c18dc67e2508591ce29648ff6051bd9a964f1050d53260e0e113379dec20e9f9",
+        "ok": true,
+        "seconds": 46.03,
+        "skip": [
+          "test_symlink_alias_preserves_exact_root"
+        ],
+        "total": 7
+      },
+      "test_workspace_delivery": {
+        "log_sha256": "0736d9c8fc2bc3b65b4016f925db0f563eca6194bb7c0c47e8efc315461a6716",
+        "ok": true,
+        "seconds": 1.72,
+        "skip": [],
+        "total": 5
+      }
+    },
+    "platform": "win32",
+    "python": "3.12.10",
+    "skipped": 13,
+    "total": 258,
+    "unchanged": true
+  }
+}

@@ -108,6 +108,27 @@ class Roles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(cases)
 
+    def test_structured_plan_is_bound_to_identity_and_denies_invalid_response_replay(self):
+        actor = worker.team(self.exe,self.repo,self.state,structured=True)['host']
+        self.assertNotEqual(actor['digest'],self.roles['host']['digest'])
+        self.assertEqual(actor,worker.validate(actor,self.repo,self.state))
+        fields=dict(brief='fix a',clarification=None,options=[])
+        with host_adapter.channel(self.state,'campaign'),patch.object(worker.subprocess,'run') as run:
+            run.return_value.returncode=0
+            run.return_value.stdout=stream(dict(selection=dict(path='a.py',function='a')))
+            self.assertEqual(host_adapter.invoke(actor,'plan',fields)['function'],'a')
+            self.assertIn('--output-schema',run.call_args.args[0])
+            run.return_value.stdout=stream(dict(question='private-diagnostic-data'))
+            for _ in range(2):
+                with self.assertRaises(Blocked) as exc:
+                    host_adapter.invoke(actor,'plan',fields|dict(brief='fix b'))
+                self.assertEqual(exc.exception.code,'worker_invalid_receipt')
+            self.assertEqual(run.call_count,2)
+            rows=[json.loads(p.read_bytes()) for p in self.state.glob('*.json')]
+            rejected,=[r for r in rows if r['state']=='invalid_receipt']
+            self.assertEqual(rejected['diagnostic']['reason'],'invalid selection envelope')
+            self.assertNotIn('private-diagnostic-data',json.dumps(rejected))
+
     def test_completed_receipt_replays_and_unknown_never_redispatches(self):
         fields = dict(brief='fix example', clarification=None, options=[])
         actor = self.roles['host']
